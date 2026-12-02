@@ -1,3 +1,4 @@
+import type { ImageIssue } from "@/lib/website-audit/image-alt";
 import type { PageAreas } from "@/lib/website-audit/page-areas";
 import type { PracticeTypeFinding } from "@/lib/website-audit/practice-type";
 // The Website, SEO & AI Search Audit's results: one JSON document per run
@@ -47,6 +48,14 @@ export type CrawlPage = {
    */
   areas?: PageAreas;
   headings?: string[];
+  /**
+   * Pictures whose alt text is absent or not a description (40 kept per page),
+   * and how many pictures the page shows. Crawls from December 2, 2026 on.
+   */
+  imageCount?: number;
+  imageIssues?: ImageIssue[];
+  /** Set when the page had more problem pictures than are kept: how many it had. */
+  imageIssuesOver?: number;
   /** Links to other pages on the same site (absolute, no #fragment). */
   links: string[];
   /**

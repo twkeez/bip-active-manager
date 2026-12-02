@@ -469,7 +469,8 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
   const headline = compareMetrics(headlineMetrics(r), prev ? headlineMetrics(prev) : null);
   const byKey = new Map(headline.map((m) => [m.key, m]));
   const ai = aiAnswersWithPractice(r);
-  const findings = t ? technicalFindings(t) : [];
+  // Findings marked internal (picture alt text) are for the team worklist only.
+  const findings = (t ? technicalFindings(t) : []).filter((f) => mode === "team" || !f.internal);
   const problems = findings.filter((f) => f.tone === "bad");
   // Plans written before 2026-11-11 may tell the practice to have a vet sign blog posts; that advice is no longer given.
   const aboutAuthors = (x: string) => /\bauthor|\bbyline|\bsign(s|ed)? (each|every|the|your|all)? ?(blog )?posts?\b|["“]By Dr\./i.test(x);
@@ -1658,7 +1659,7 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
                 {!limits.recorded && <p className="mt-1">This crawl ran before we recorded every limit; run the technical crawl again to see whether anything was cut short.</p>}
                 <p className="mt-1 font-semibold text-slate-700">Not checked, or not certain:</p>
                 <ul className="list-disc pl-4">
-                  {notChecked(t).map((l) => (
+                  {notChecked(t, false).map((l) => (
                     <li key={l}>{l}</li>
                   ))}
                 </ul>

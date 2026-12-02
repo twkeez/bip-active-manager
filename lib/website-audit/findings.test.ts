@@ -244,3 +244,20 @@ describe("jobOf", () => {
   });
 });
 
+
+describe("picture alt text (team only)", () => {
+  it("lists a shared picture once and the rest page by page, marked internal", () => {
+    const logo = { src: "/img/logo.png", alt: "C", problem: "too_short" as const, area: "header" as const, logo: true };
+    const photo = { src: "/img/dr-sample.jpg", alt: null, problem: "missing" as const, area: "content" as const, heading: "Meet Our Team" };
+    const t = crawl([page("/", { imageCount: 4, imageIssues: [logo] }), page("/team", { imageCount: 4, imageIssues: [logo, photo] })]);
+    const f = find(t, "alt text");
+    expect(f.internal).toBe(true);
+    expect(f.text).toMatch(/^2 pictures have/);
+    expect(f.details?.[0]).toEqual({ label: 'The logo (logo.png) has the alt text "C", which is too short to describe anything.', note: "Where: in the top bar. That part is the same on 2 pages read, so fix it once there." });
+    expect(f.details?.[1]).toMatchObject({ url: "https://www.vet.com/team", note: "1 picture", items: ['A picture (dr-sample.jpg) has no alt text at all. Where: in the page\'s own content, under the heading "Meet Our Team".'] });
+  });
+
+  it("says nothing for a crawl from before pictures were checked", () => {
+    expect(technicalFindings(crawl([page("/")])).some((f) => /alt text/.test(f.text))).toBe(false);
+  });
+});
