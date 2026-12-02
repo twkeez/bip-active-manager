@@ -11,6 +11,7 @@ import {
   Layers,
   Link2,
   MessageSquare,
+  ScanSearch,
   Settings,
   ShieldCheck,
   type LucideIcon,
@@ -70,6 +71,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: "Monthly reports", href: "/reporting", icon: ClipboardCheck },
       { label: "Client Snapshot", href: "/client-snapshot", icon: BarChart3, adminOnly: true },
+      { label: "Website & AI Audit", href: "/website-audits", icon: ScanSearch, adminOnly: true },
     ],
   },
   {

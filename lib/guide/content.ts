@@ -7,7 +7,7 @@ import type { Guide } from "@/lib/guide/types";
 // and anything that would otherwise surprise you.
 
 export const GUIDE: Guide = {
-  updated: "November 25, 2026",
+  updated: "December 2, 2026",
   intro: [
     "BIP Control is Beyond Indigo's home base for running client work: who our clients are, what they bought, what they're waiting on, how their marketing is performing and what we need to do next.",
     "This guide walks through the sidebar from top to bottom, in its six sections: Home, Clients, Reporting, Onboarding, Playbook and Admin. Each tool says what it's for, what you can do there, and anything good to know before you rely on it.",
@@ -147,6 +147,40 @@ export const GUIDE: Guide = {
             "See which clients are in the pilot, when each was last published and sent, and how often it's been viewed",
           ],
           notes: ["Clients only see what you publish, at their own private link on the client reports site."],
+        },
+        {
+          href: "/website-audits",
+          label: "Website & AI Audit",
+          adminOnly: true,
+          purpose:
+            "A full audit of any client's or prospect's website, delivered as a branded Beyond Indigo report: technical crawl, outside authority, how AI search sees the practice, content and trust signals, and a citability score.",
+          youCan: [
+            "Start an audit for a client, or any prospect's website",
+            "Run each step and see its findings, each traced to the URLs behind it",
+            "Print the Client highlights: a short good-news copy for a client",
+            "Print the Team worklist for whoever is fixing the site",
+            "Open the branded report (Report (PDF)) and save it as a PDF to send: summary, the ranked action plan, AI visibility by platform, trust signals, technical findings, and a methodology appendix with the exact questions asked",
+            "Compare the practice's Google rating and review count with the vets near it, and, when it also offers grooming, boarding, daycare or training, with the businesses that only do that",
+            "Re-run a domain later: the report adds a \"last run\" column so you can show what moved (it compares with the last audit from at least 20 hours earlier, so same-day re-runs don't count)",
+            "Download the page-by-page crawl as a spreadsheet, or the whole audit as JSON",
+          ],
+          notes: [
+            "Steps: technical crawl (free), authority & reviews (a few cents), reviews vs. competitors (about 1¢), AI visibility (about 7¢ a question, up to about $1.25), and content, trust signals & the citability score (about 25–40¢ in Claude). The report button appears once the score exists. Paid calls are recorded, though the AI Spend page that listed them is parked. Score weights are in lib/website-audit/config/score-weights.json.",
+            "Reviews vs. competitors searches Google Maps from the practice's own listing, so run it after authority & reviews. A side service counts as offered when it's on the Google listing's categories, the website menu, a non-blog page address or a service page; blog posts don't count.",
+            "The headline \"AI recommends you\" percentage counts only the questions about finding a vet or a service near the practice. The three everyday pet-care questions are a small sample shown separately: they don't name the town, so local practices are rarely quoted. Older audits are read the same way, so their percentage is higher than it used to print.",
+            "AI visibility shows two separate measurements: our fixed prompt set asked today, and DataForSEO's database of AI answers observed over about 90 days. The prompts are edited in lib/website-audit/config/prompts.json.",
+            "Website health in the report lists red items first. Each says how to fix it and lists every page affected, with clickable links: for a broken link, the page it sits on (with its title), the link's words, the sentence around it to search for, and the live page it probably should point to (crawls from November 11, 2026 on; re-run the free technical crawl on older audits).",
+            "The crawl has limits: 500 sitemap addresses, 60 addresses outside the sitemap, 200 links to other websites, 150 files, 200 links and 12,000 characters of text per page, and a 4-minute time budget. Whenever one is reached, a \"Cut short on this run\" note under the technical findings and in the report's Website health section says exactly what was left out. The same note lists what the crawl never checks, such as pictures shown on a page and links with a \"?\" in the address.",
+            "The crawl also reads pages your site links to that aren't in the sitemap (one step deep) and checks links to PDFs, images and documents (up to 150). If no sitemap can be read, or the site's server blocks the crawler, the first finding says in red that no pages were checked.",
+            "Links to other websites are checked too (up to 200 per crawl, 100 per page). One is reported as dead only when its page is certainly gone or the website no longer exists, checked twice. Sites that refuse crawlers (Facebook and similar) are counted as \"couldn't be confirmed\", not as dead.",
+            "Every step's button says what pressing it costs. AI visibility is the expensive one (about 7 cents a question; up to 18 questions, so about $1.25 a run at most) and asks before running a second time. Content re-reads only pages that changed since their last reading, so a re-run costs from nothing up to about 30 cents; the screen says how many readings were kept. The crawl, the score, all report versions and the worklist are free.",
+            "The score's services part counts services named on several pages (usually the menu) that no service page covers. It is counted from the page readings, so an unchanged website scores the same on every run.",
+            "Spelling mistakes are reported only when the page really shows those words and the fix is a small correction. Web addresses, abbreviations (\"Hwy\"), hyphen style and accepted spellings (\"preventative\") are left out. If an AI tool couldn't answer some questions, the AI section says how many were left out.",
+            "The report is written for a client or a prospect. An audit started from a client record is a client's: the plan says \"Beyond Indigo:\" for website work, and a \"What happens next\" section lists what we need from the practice and what we'll do. For a prospect it says \"Your web developer\". Links above the report switch between the versions.",
+            "Client highlights (button on a client's audit screen, or the first version link): a short good-news copy to hand a client. It gives no score and no percentage; it shows their Google rating, where AI recommends them, their Google standing, what the website already does well, and what makes them different. It leaves out every website finding, fix list and comparison that isn't in their favour, so it is not the whole picture: its last line says the strategist has the full audit.",
+            "Team worklist (button on the audit screen, or the third version link): an internal printout of every job with tick boxes. It lists the action-plan jobs for us (and which wait on the client), the fix-once jobs for the whole site, then every page with its broken links, spelling mistakes and suggested headline. The client's report leaves that detail out and shows each Website health item as one line.",
+            "A red \"may be mixing up different practices\" warning means the Google listing links to another website, the listing is in another state, or the home page names another state. The website and listing come from the client record: correct it, then start a new audit. The report won't open the print dialog by itself while the warning stands.",
+          ],
         },
       ],
     },
