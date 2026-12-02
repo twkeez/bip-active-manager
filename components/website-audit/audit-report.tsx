@@ -1018,7 +1018,7 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
             keepFirst
             n={num()}
             title="Your Google reviews, and why they matter more now"
-            intro="Reviews used to be the last thing a pet owner read before calling. Now they are also something Google and AI tools read before deciding who to show."
+            intro="Pet owners have always checked your reviews before deciding to book. Now Google and AI tools read them too, before deciding who to show."
           >
             {reviewPoints.length > 0 && (
               <ul className="space-y-2 rounded-2xl border border-slate-200 p-4 text-[13px] leading-snug" style={{ breakInside: "avoid" }}>
