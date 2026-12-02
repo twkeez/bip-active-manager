@@ -43,6 +43,8 @@ export function altProblem(alt: string | undefined, soleContentOfLink: boolean):
   if (!text) return soleContentOfLink ? "empty_link" : null;
   if (FILE_NAME.test(text)) return "file_name";
   if (PLACEHOLDER.test(text) || SAYS_ALT.test(text)) return "placeholder";
+  // An emoji drawn as a picture carries the emoji itself as its alt text, which is right.
+  if (/\p{Extended_Pictographic}/u.test(text)) return null;
   if (text.replace(/[^\p{L}\p{N}]/gu, "").length < 3) return "too_short";
   return null;
 }

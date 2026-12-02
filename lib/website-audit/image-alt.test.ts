@@ -16,6 +16,9 @@ describe("alt text", () => {
     expect(altProblem("Example Vet logo", false)).toBeNull();
     expect(altProblem("Dr. Sample examining a tabby cat", false)).toBeNull();
     expect(altProblem("Fear Free certified", false)).toBeNull();
+    expect(altProblem("\u2714", false)).toBeNull();
+    expect(altProblem("\u{1F499}", false)).toBeNull();
+    expect(altProblem("?", false)).toBe("too_short");
   });
 
   it("lists the problem pictures with where each one is", () => {
