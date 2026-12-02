@@ -853,6 +853,17 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
     if (fresh && fresh.count >= 3)
       reviewPoints.push(`Pet owners left you ${fresh.atLeast && (a?.google.reviewCount ?? Infinity) > reviews.length ? `at least ${fresh.count}` : fresh.count} reviews in the ${RECENT_REVIEW_DAYS} days before we checked, the newest on ${dateOf(fresh.newest)}. A steady flow of new reviews counts for more than a big number from years ago.`);
     const inTheirWords = clientWords(strengthsChecked, reviews);
+    // What Beyond Indigo is doing, with only the lines that are true of this website today.
+    const hasLlms = Object.values(t?.llmsTxt ?? {}).some(Boolean);
+    const saysWhoTheyAre = [...types].some((type) => /^(VeterinaryCare|LocalBusiness|MedicalClinic|MedicalBusiness|AnimalShelter|EmergencyService)$/i.test(type));
+    const questionsAsked = v ? v.runs.filter((run) => run.answered).length : 0;
+    const preparing: string[] = [
+      "Keeping your website easy for AI tools to read, as well as for people and Google: a clear page for each service, and your doctors, address and hours in plain words.",
+      ...(hasLlms ? ["Your website has an llms.txt file: a short guide to your practice written for AI tools."] : []),
+      ...(saysWhoTheyAre ? ["Your website carries structured data: labels behind the scenes that tell Google and AI tools you are a veterinary practice, where you are and how to reach you."] : []),
+      ...(v && questionsAsked > 0 ? [`Checking what the AI tools say about you. On ${dateOf(v.ranAt)} we collected ${questionsAsked} answers from ${countWord(toolsAsked.length)} of them, and the results are in this report.`] : []),
+      "Working from our own page-by-page list of technical fixes for your website, so that list never has to land on your desk.",
+    ];
     // Questions from a pet owner looking for a vet or a service: where reviews would be read.
     const reviewSites = reviewSiteUse([...answeredOfKind("local"), ...answeredOfKind("service")]);
     const siteList = reviewSites.sites.slice(0, 3).join(", ").replace(/, ([^,]*)$/, " or $1");
@@ -1100,6 +1111,47 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
             )}
           </Section>
         )}
+
+        <Section
+          keepFirst
+          n={num()}
+          title="How Beyond Indigo is preparing you for AI search"
+          intro="How pet owners find a vet is changing quickly, and nobody, Google included, has finished writing the rules. This is what we are doing about it for you."
+        >
+          <div className="rounded-2xl border border-slate-200 p-4" style={{ breakInside: "avoid" }}>
+            <p className="text-sm font-semibold" style={{ color: INDIGO }}>
+              What we are doing
+            </p>
+            <ul className="mt-2 space-y-2 text-[13px] leading-snug">
+              {preparing.map((line) => (
+                <li key={line} className="flex gap-2">
+                  <span className="font-semibold" style={{ color: "#047857" }}>✓</span>
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="space-y-2 rounded-2xl border border-slate-200 p-4 text-[13px] leading-relaxed" style={{ breakInside: "avoid" }}>
+            <p className="text-sm font-semibold" style={{ color: INDIGO }}>
+              If an AI tool tells you something is wrong with your website
+            </p>
+            <p>
+              It is easy to paste a website into a chatbot and get back a confident list of problems. Some of it will be right. A good deal of it usually isn&apos;t: these tools often read an old
+              copy of a page, miss what loads a moment later, or state a guess as a fact. Asked to find problems, they will always return some.
+            </p>
+            <p>
+              <span className="font-medium text-slate-800">Send it to us, exactly as you received it.</span> Post it in Basecamp or forward it to your strategist. We will check every item against
+              your live website and tell you which are real, which are already taken care of, and which don&apos;t apply.
+            </p>
+          </div>
+          <div className="space-y-2 rounded-2xl bg-slate-50 p-4 text-[13px] leading-relaxed" style={{ breakInside: "avoid" }}>
+            <p className="text-sm font-semibold text-slate-800">What nobody can promise</p>
+            <p>
+              Nobody can guarantee you a place in an AI answer, and anyone who says they can is guessing. The answers change with the wording of the question, the day and the tool. What we promise is
+              attention and action: we watch what is changing, we keep your website in the shape these tools look for, and we tell you plainly what we find.
+            </p>
+          </div>
+        </Section>
 
         <p className="border-t border-slate-200 pt-3 text-center text-[12px] text-slate-600">
           {`Beyond Indigo Pets · ${runDate}. This is a summary of what's working. Your strategist has the full audit behind it and is glad to walk you through it.`}
