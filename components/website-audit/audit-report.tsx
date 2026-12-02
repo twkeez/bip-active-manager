@@ -12,7 +12,7 @@ import {
   type MetricComparison,
 } from "@/lib/website-audit/compare";
 import { SIDE_SERVICES, standing } from "@/lib/website-audit/competitors";
-import { backedByLine, checkedStrengths, clientPositioningLine, countWord, examplePrompt, highlightsNotReady } from "@/lib/website-audit/highlights";
+import { RECENT_REVIEW_DAYS, backedByLine, checkedStrengths, clientPositioningLine, clientWords, countWord, examplePrompt, highlightsNotReady, recentReviews, reviewSiteUse } from "@/lib/website-audit/highlights";
 import { doctorKeys } from "@/lib/website-audit/doctors";
 import { crawlLimits, jobOf, notChecked, shortTitle, technicalFindings, type FindingDetail } from "@/lib/website-audit/findings";
 import { PLATFORM_LABEL } from "@/lib/website-audit/platforms";
@@ -848,6 +848,13 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
     if (st?.count && st.moreReviewsThan != null && st.moreReviewsThan * 2 >= st.count)
       reviewPoints.push(`You have more reviews than ${outOf(st.moreReviewsThan, st.count)} vets Google Maps shows near you.`);
     if (reviews.length > 0 && answeredReviews / reviews.length >= 0.5) reviewPoints.push(`You replied to ${answeredReviews} of your ${reviews.length} most recent reviews, which pet owners and Google both notice.`);
+    const fresh = recentReviews(reviews, a?.checkedAt);
+    if (fresh && fresh.count >= 3)
+      reviewPoints.push(`Pet owners left you ${fresh.atLeast && (a?.google.reviewCount ?? Infinity) > reviews.length ? `at least ${fresh.count}` : fresh.count} reviews in the ${RECENT_REVIEW_DAYS} days before we checked, the newest on ${dateOf(fresh.newest)}. A steady flow of new reviews counts for more than a big number from years ago.`);
+    const inTheirWords = clientWords(strengthsChecked, reviews);
+    // Questions from a pet owner looking for a vet or a service: where reviews would be read.
+    const reviewSites = reviewSiteUse([...answeredOfKind("local"), ...answeredOfKind("service")]);
+    const siteList = reviewSites.sites.slice(0, 3).join(", ").replace(/, ([^,]*)$/, " or $1");
 
     // Each accreditation once, by its short name: pages word them differently ("AAHA Accreditation", "AAHA").
     const accreditations = [
@@ -1005,16 +1012,60 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
           </Section>
         )}
 
-        {reviewPoints.length > 0 && (
-          <Section keepFirst n={num()} title="What pet owners see on Google" intro="Star rating and number of reviews are the first two things a pet owner compares.">
-            <ul className="space-y-2 rounded-2xl border border-slate-200 p-4 text-[13px] leading-snug" style={{ breakInside: "avoid" }}>
-              {reviewPoints.map((point) => (
-                <li key={point} className="flex gap-2">
-                  <span className="font-semibold" style={{ color: "#047857" }}>✓</span>
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
+        {a?.google.rating != null && (
+          <Section
+            keepFirst
+            n={num()}
+            title="Your Google reviews, and why they matter more now"
+            intro="Reviews used to be the last thing a pet owner read before calling. Now they are also something Google and AI tools read before deciding who to show."
+          >
+            {reviewPoints.length > 0 && (
+              <ul className="space-y-2 rounded-2xl border border-slate-200 p-4 text-[13px] leading-snug" style={{ breakInside: "avoid" }}>
+                {reviewPoints.map((point) => (
+                  <li key={point} className="flex gap-2">
+                    <span className="font-semibold" style={{ color: "#047857" }}>✓</span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {inTheirWords.length > 0 && (
+              <div className="space-y-2" style={{ breakInside: "avoid" }}>
+                <p className="text-sm font-semibold text-slate-800">In your clients&apos; words</p>
+                {inTheirWords.map((w) => (
+                  <div key={w.quote} className="rounded-xl bg-slate-50 p-3 text-[13px] leading-snug">
+                    <p className="text-slate-800">&ldquo;{w.quote}&rdquo;</p>
+                    <p className="mt-1 text-[12px] text-slate-600">{`From a five-star Google review. It backs up: ${w.about}.`}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="space-y-2 rounded-2xl border border-slate-200 p-4 text-[13px] leading-relaxed" style={{ breakInside: "avoid" }}>
+              <p className="text-sm font-semibold" style={{ color: INDIGO }}>
+                Why reviews matter more now
+              </p>
+              <p>
+                <span className="font-medium text-slate-800">In Google Search and Maps.</span> Google says it ranks local results on how relevant a business is, how close it is, and how well
+                known it is, and that the number of reviews and the rating are part of &ldquo;well known&rdquo;. That has been true for years.
+              </p>
+              <p>
+                <span className="font-medium text-slate-800">In AI answers.</span> An AI tool has never visited your practice. It puts its answer together from what is written about you, and
+                your reviews are what other people have written about you, in their own words.
+                {reviewSites.citing > 0 &&
+                  ` We saw it in your own results: of the ${reviewSites.answers} answers the AI tools gave to questions about finding a vet or a service near you, ${reviewSites.citing} listed ${siteList} among their sources. Those are sites where pet owners leave reviews.`}
+              </p>
+              <p>
+                <span className="font-medium text-slate-800">The words count, not only the stars.</span> A review that says what you did (&ldquo;dental cleaning&rdquo;, &ldquo;our senior
+                cat&rdquo;, &ldquo;saw us the same day&rdquo;) gives Google and AI tools something to match to a pet owner&apos;s specific question.
+              </p>
+              <p>
+                <span className="font-medium text-slate-800">What helps.</span> Keep asking happy clients for a review, and reply to each one. Nobody can promise a place in an AI answer, but
+                steady, genuine reviews are something both Google and AI tools read, and they are in your hands.
+              </p>
+            </div>
+            <p className="text-[12px] text-slate-600">
+              {`Rating and review count as Google showed them on ${dateOf(a.checkedAt)}. ${reviews.length ? `Everything else here is from your ${reviews.length} most recent reviews, the only ones we read.` : "We couldn't read the reviews themselves this time, so only the rating and count are shown."}`}
+            </p>
           </Section>
         )}
 

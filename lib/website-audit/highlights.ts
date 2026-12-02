@@ -24,7 +24,13 @@ export function highlightsNotReady(audit: { city: string | null; state: string |
 
 const squash = (x: string) => x.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
 
-export type CheckedStrength = { title: string; detail: string; backedBy: "reviews" | "website" | "both" };
+export type CheckedStrength = {
+  title: string;
+  detail: string;
+  backedBy: "reviews" | "website" | "both";
+  /** The words quoted from reviews for this strength, each confirmed to be in the review it cites. */
+  reviewQuotes: { quote: string; review: number }[];
+};
 
 /** Opening hours change and are easy to garble ("open until 10 pm every weekend"); the report doesn't state them as a strength. */
 const ABOUT_HOURS = /\b\d{1,2}(:\d{2})?\s?(a\.?m\.?|p\.?m\.?)\b|\bopen (until|till|late|7 days|seven days|every)\b|\bweekends?\b|\bevenings?\b|\bhours\b/i;
@@ -81,7 +87,11 @@ export function checkedStrengths(
     if (backedBy === "reviews" && ABSOLUTE.test(d.title)) continue;
     const detail = clientDetail(d.detail, backedBy === "reviews");
     if (!detail) continue;
-    out.push({ title: d.title, detail, backedBy });
+    const reviewQuotes = d.evidence.flatMap((e) => {
+      const review = /^review\s*(\d+)$/i.exec(e.source.trim());
+      return review ? [{ quote: e.quote.trim(), review: Number(review[1]) }] : [];
+    });
+    out.push({ title: d.title, detail, backedBy, reviewQuotes });
   }
   return out;
 }
@@ -116,4 +126,73 @@ export const COMPARE_AFTER_DAYS = 28;
 export function farEnoughApart(current: string, previous: string | null | undefined): boolean {
   if (!previous) return false;
   return new Date(current).getTime() - new Date(previous).getTime() >= COMPARE_AFTER_DAYS * 24 * 60 * 60 * 1000;
+}
+
+// ---- The reviews section of the Client highlights ----
+
+/** Reviews are counted as "recent" inside this many days before the check. */
+export const RECENT_REVIEW_DAYS = 90;
+/** A client's words are quoted only from a review with at least this many stars, and no longer than this. */
+const QUOTE_MIN_STARS = 5;
+const QUOTE_MAX_CHARS = 170;
+export const MAX_REVIEW_QUOTES = 3;
+
+/**
+ * Up to three things clients said, in their own words: quotes the content step
+ * picked to back a strength, each already confirmed to be in the review it
+ * cites, taken only from five-star reviews. One per strength and one per review,
+ * so the three say different things.
+ */
+export function clientWords(strengths: CheckedStrength[], reviews: { rating: number | null }[]): { quote: string; about: string }[] {
+  const out: { quote: string; about: string }[] = [];
+  const used = new Set<number>();
+  for (const s of strengths) {
+    const pick = s.reviewQuotes.find((q) => !used.has(q.review) && q.quote.length >= 20 && q.quote.length <= QUOTE_MAX_CHARS && (reviews[q.review - 1]?.rating ?? 0) >= QUOTE_MIN_STARS);
+    if (!pick) continue;
+    used.add(pick.review);
+    out.push({ quote: pick.quote.replace(/^["“”']+|["“”']+$/g, ""), about: s.title });
+    if (out.length >= MAX_REVIEW_QUOTES) break;
+  }
+  return out;
+}
+
+/**
+ * How many of the stored reviews arrived in the 90 days before the check, and
+ * the newest one's date. `atLeast`: every stored review is that recent, so
+ * there are probably more than we hold (only the newest ones are stored).
+ */
+export function recentReviews(reviews: { date: string | null }[], checkedAt: string | null | undefined): { count: number; atLeast: boolean; newest: string } | null {
+  const end = checkedAt ? new Date(checkedAt).getTime() : NaN;
+  const times = reviews.map((r) => (r.date ? new Date(r.date).getTime() : NaN)).filter((t) => Number.isFinite(t) && (!Number.isFinite(end) || t <= end + 24 * 60 * 60 * 1000));
+  if (!Number.isFinite(end) || !times.length) return null;
+  const recent = times.filter((t) => end - t <= RECENT_REVIEW_DAYS * 24 * 60 * 60 * 1000);
+  if (!recent.length) return null;
+  return { count: recent.length, atLeast: recent.length === reviews.length, newest: new Date(Math.max(...recent)).toISOString() };
+}
+
+/** Sites where pet owners leave reviews, as AI answers list them among their sources. */
+const REVIEW_SITES: [RegExp, string][] = [
+  [/(^|\.)google\.com$/i, "Google"],
+  [/(^|\.)yelp\.com$/i, "Yelp"],
+  [/(^|\.)facebook\.com$/i, "Facebook"],
+  [/(^|\.)nextdoor\.com$/i, "Nextdoor"],
+  [/(^|\.)bbb\.org$/i, "the Better Business Bureau"],
+  [/(^|\.)birdeye\.com$/i, "Birdeye"],
+];
+
+/**
+ * Of the answers the AI tools gave, how many listed a site where pet owners
+ * leave reviews among their sources, and which sites, most-used first. The
+ * practice's own evidence that AI tools read reviews.
+ */
+export function reviewSiteUse(runs: Pick<PromptRun, "answered" | "citedDomains">[]): { answers: number; citing: number; sites: string[] } {
+  const answered = runs.filter((r) => r.answered);
+  const tally = new Map<string, number>();
+  let citing = 0;
+  for (const run of answered) {
+    const labels = new Set(run.citedDomains.flatMap((d) => REVIEW_SITES.filter(([re]) => re.test(d)).map(([, label]) => label)));
+    if (labels.size) citing += 1;
+    for (const label of labels) tally.set(label, (tally.get(label) ?? 0) + 1);
+  }
+  return { answers: answered.length, citing, sites: [...tally.entries()].sort((a, b) => b[1] - a[1]).map(([label]) => label) };
 }

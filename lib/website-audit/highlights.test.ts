@@ -32,7 +32,7 @@ describe("checkedStrengths (Dallas Highway #8 wording)", () => {
       pageText,
       reviews,
     );
-    expect(out).toEqual([{ title: "Locally owned, serving the community since 2001", detail: "An independent, non-corporate practice.", backedBy: "website" }]);
+    expect(out).toMatchObject([{ title: "Locally owned, serving the community since 2001", detail: "An independent, non-corporate practice.", backedBy: "website" }]);
   });
 
   it("drops a strength when a quote isn't really there", () => {
@@ -71,7 +71,7 @@ describe("checkedStrengths (Dallas Highway #8 wording)", () => {
       pageText,
       reviews,
     );
-    expect(out).toEqual([{ title: "Low-stress visits for cats", detail: "Owners can wait in the car with their cat.", backedBy: "reviews" }]);
+    expect(out).toMatchObject([{ title: "Low-stress visits for cats", detail: "Owners can wait in the car with their cat.", backedBy: "reviews" }]);
   });
 
   it("leaves out strengths about opening hours", () => {
@@ -160,5 +160,42 @@ describe("countWord", () => {
   it("spells small counts", () => {
     expect(countWord(6)).toBe("six");
     expect(countWord(4)).toBe("four");
+  });
+});
+
+describe("the reviews section", () => {
+  it("quotes clients only from five-star reviews, once per strength and per review", async () => {
+    const { clientWords } = await import("./highlights");
+    const strength = (title: string, quotes: [string, number][]) => ({ title, detail: "x", backedBy: "reviews" as const, reviewQuotes: quotes.map(([quote, review]) => ({ quote, review })) });
+    const reviews = [{ rating: 5 }, { rating: 3 }, { rating: 5 }];
+    const out = clientWords(
+      [
+        strength("Gentle with nervous cats", [["they were so gentle with our nervous cat Biscuit", 1]]),
+        strength("Same-day visits", [["got us in the same day", 2], ["they also saw our other cat the very same morning", 1]]),
+        strength("Clear explanations", [["too short", 3], ["the doctor explained every option without rushing us", 3]]),
+      ],
+      reviews,
+    );
+    expect(out).toEqual([
+      { quote: "they were so gentle with our nervous cat Biscuit", about: "Gentle with nervous cats" },
+      { quote: "the doctor explained every option without rushing us", about: "Clear explanations" },
+    ]);
+  });
+
+  it("counts reviews from the 90 days before the check, and says when there are probably more", async () => {
+    const { recentReviews } = await import("./highlights");
+    const checked = "2026-12-01T12:00:00.000Z";
+    expect(recentReviews([{ date: "2026-11-20T00:00:00.000Z" }, { date: "2026-10-01T00:00:00.000Z" }, { date: "2026-05-01T00:00:00.000Z" }], checked)).toEqual({ count: 2, atLeast: false, newest: "2026-11-20T00:00:00.000Z" });
+    expect(recentReviews([{ date: "2026-11-20T00:00:00.000Z" }], checked)?.atLeast).toBe(true);
+    expect(recentReviews([{ date: "2026-01-01T00:00:00.000Z" }, { date: null }], checked)).toBeNull();
+    expect(recentReviews([{ date: "2026-11-20T00:00:00.000Z" }], null)).toBeNull();
+  });
+
+  it("counts the answers that listed a review site among their sources", async () => {
+    const { reviewSiteUse } = await import("./highlights");
+    const run = (answered: boolean, citedDomains: string[]) => ({ answered, citedDomains });
+    expect(
+      reviewSiteUse([run(true, ["yelp.com", "example-vet.com"]), run(true, ["maps.google.com", "www.yelp.com"]), run(true, ["notgoogle.com", "petmd.com"]), run(false, ["yelp.com"])]),
+    ).toEqual({ answers: 3, citing: 2, sites: ["Yelp", "Google"] });
   });
 });
