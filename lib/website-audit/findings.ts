@@ -1,4 +1,5 @@
 import { isListingPage } from "@/lib/website-audit/archive";
+import { describeImageIssue, whereImage, type ImageIssue } from "@/lib/website-audit/image-alt";
 import type { CrawlPage, LinkAnchor, RedirectHop, TechnicalCrawl } from "@/lib/website-audit/types";
 
 // Shared by the audit screen and the printed report (no server imports here).
@@ -11,7 +12,8 @@ import type { CrawlPage, LinkAnchor, RedirectHop, TechnicalCrawl } from "@/lib/w
 export type FindingDetail = { url?: string; title?: string; label?: string; note?: string; items?: string[]; linkedFrom?: string[] };
 
 /** `fix`: what to do about it, in a line a web developer (or the practice) can act on. */
-export type Finding = { tone: "bad" | "warn" | "good"; text: string; fix?: string; details?: FindingDetail[] };
+/** `internal`: for the team worklist and the audit screen only, never a client's or a prospect's report. */
+export type Finding = { tone: "bad" | "warn" | "good"; text: string; fix?: string; details?: FindingDetail[]; internal?: boolean };
 
 /** Same page whatever the host spelling, scheme or final "/". */
 const pageKey = (url: string) => {
@@ -115,7 +117,8 @@ function okPages(pages: CrawlPage[]): CrawlPage[] {
 }
 
 /** What the crawl never looks at, whatever the site: said in the report so nobody assumes it found everything. */
-export function notChecked(t: TechnicalCrawl): string[] {
+/** `forTeam` false leaves out the notes on team-only checks (picture alt text), which a client's or prospect's report doesn't print. */
+export function notChecked(t: TechnicalCrawl, forTeam = true): string[] {
   return [
     ...(t.external
       ? t.external.unverified
@@ -130,10 +133,15 @@ export function notChecked(t: TechnicalCrawl): string[] {
     t.offSitemap
       ? "Pages outside your sitemap are read one step deep: we check that everything they link to loads, but a page found only that way isn't itself read for more links."
       : "Links on pages that aren't in your sitemap weren't read on this run; run the technical crawl again to read them.",
+    ...(!forTeam ? [] : t.pages.some((p) => p.imageCount != null) ? ALT_NOT_CHECKED : ["Picture alt text wasn't checked on this run; run the technical crawl again to check it."]),
     ...NOT_CHECKED,
   ];
 }
 
+const ALT_NOT_CHECKED = [
+  "Alt text is checked for being there and for being a real description, not a placeholder or a file name. Whether a description is accurate takes someone looking at the picture, and that isn't checked.",
+  "Only pictures written into the page are seen. Background pictures set in the site's styles, and pictures a script adds after the page loads (some sliders and galleries), aren't.",
+];
 const NOT_CHECKED = [
   "Pictures shown on a page (as opposed to links to a picture) aren't checked for being broken.",
   "Links with a \"?\" in the address (searches, page 2 of a list) are skipped, as are links that only appear once a page's scripts run (some pop-up menus).",
@@ -184,6 +192,7 @@ const JOBS: [RegExp, string, "page" | "site"][] = [
   [/robots\.txt/, "Add robots.txt", "site"],
   [/llms\.txt/, "Add llms.txt", "site"],
   [/mobile viewport/, "Add the mobile viewport setting", "site"],
+  [/^Write alt text/, "Picture alt text", "page"],
 ];
 export function jobOf(f: Finding): { job: string; scope: "page" | "site" } {
   const found = JOBS.find(([re]) => re.test(f.fix ?? ""));
@@ -532,6 +541,40 @@ export function technicalFindings(t: TechnicalCrawl): Finding[] {
       fix: "Add the mobile viewport setting to these pages (usually one line in the site's page template).",
       details: ok.filter((p) => !p.hasViewport).map((p) => at(p.finalUrl)),
     });
+  // Picture alt text: for the team only. A picture in a shared part (the logo in the top bar) is one job, not one per page.
+  const checkedForAlt = ok.filter((p) => p.imageCount != null);
+  if (checkedForAlt.length) {
+    const found = checkedForAlt.flatMap((p) => (p.imageIssues ?? []).map((issue) => ({ page: p.finalUrl, issue })));
+    const sharedKey = (i: ImageIssue) => `${i.area}|${i.src}|${i.problem}|${i.alt ?? ""}`;
+    const shared = new Map<string, { issue: ImageIssue; pages: string[] }>();
+    for (const { page, issue } of found) {
+      if (issue.area === "content") continue;
+      const entry = shared.get(sharedKey(issue)) ?? { issue, pages: [] };
+      entry.pages.push(page);
+      shared.set(sharedKey(issue), entry);
+    }
+    const once = [...shared.values()].filter((x) => x.pages.length > 1);
+    const onceKeys = new Set(once.map((x) => sharedKey(x.issue)));
+    const perPage = new Map<string, ImageIssue[]>();
+    for (const { page, issue } of found) {
+      if (issue.area !== "content" && onceKeys.has(sharedKey(issue))) continue;
+      perPage.set(page, [...(perPage.get(page) ?? []), issue]);
+    }
+    const jobs = once.length + [...perPage.values()].reduce((sum, list) => sum + list.length, 0);
+    const pictures = checkedForAlt.reduce((sum, p) => sum + (p.imageCount ?? 0), 0);
+    if (jobs)
+      list.push({
+        tone: "warn",
+        internal: true,
+        text: `${plural(jobs, "picture has", "pictures have")} no alt text, or alt text that isn't a description (a placeholder, a file name, a single letter). Alt text is what a screen reader says in place of the picture, and what Google and AI tools read to know what it shows.`,
+        fix: "Write alt text that says what the picture shows, in a few plain words: for a logo, the practice's name; for a photo, who or what is in it. A picture that is only decoration gets empty alt text.",
+        details: [
+          ...once.map(({ issue, pages: on }) => ({ label: `${describeImageIssue(issue)}.`, note: `Where: ${whereImage(issue)}. That part is the same on ${on.length} pages read, so fix it once there.` })),
+          ...[...perPage.entries()].map(([url, issues]) => ({ ...at(url), note: plural(issues.length, "picture", "pictures"), items: issues.map((i) => `${describeImageIssue(i)}. Where: ${whereImage(i)}.`) })),
+        ],
+      });
+    else if (pictures) list.push({ tone: "good", internal: true, text: `All ${pictures} pictures we saw on ${pages(checkedForAlt.length)} have alt text that reads as a description.` });
+  }
   // Worst first; within a colour, the order above.
   return list.sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone]);
 }

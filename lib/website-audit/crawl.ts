@@ -3,6 +3,7 @@ import { extractSchemaTypes } from "@/lib/seo/schema";
 import { archiveTypeOf, isListingPage } from "@/lib/website-audit/archive";
 import type { CrawlPage, CrawlSummary, DeadExternalLink, LinkAnchor, RedirectHop, SitemapGap, SlashVariantCheck, SoftError, TechnicalCrawl } from "@/lib/website-audit/types";
 import { areaOfElement, readPageAreas } from "@/lib/website-audit/page-areas";
+import { IMAGE_ISSUE_LIMIT, readImageIssues } from "@/lib/website-audit/image-alt";
 
 // Section 3 of the Website, SEO & AI Search Audit: one polite pass over every
 // URL the site's sitemaps list, on both the bare and www host. Unlike the
@@ -309,6 +310,7 @@ export function analyzeHtml(html: string, finalUrl: string): Omit<CrawlPage, "ur
     .filter((link) => link.text);
 
   const { areas, headings } = readPageAreas($);
+  const images = readImageIssues($, finalUrl);
 
   return {
     title,
@@ -329,6 +331,7 @@ export function analyzeHtml(html: string, finalUrl: string): Omit<CrawlPage, "ur
     text: text.slice(0, MAX_TEXT_CHARS),
     areas,
     headings,
+    ...images,
     navLinks: navLinks.slice(0, 80),
     links: [...links].slice(0, MAX_LINKS_PER_PAGE),
     // Pruned to the links that turn out bad once the whole crawl is done.
@@ -688,6 +691,9 @@ export async function crawlSite(domainInput: string, budgetMs = 240_000): Promis
   const manyLinks = crawled.filter((p) => p.overLimit?.links);
   if (manyLinks.length)
     limitsHit.push(`${manyLinks.length === 1 ? "1 page has" : `${manyLinks.length} pages have`} more than ${MAX_LINKS_PER_PAGE} links; we checked the first ${MAX_LINKS_PER_PAGE} on each (${manyLinks.slice(0, 3).map((p) => p.finalUrl).join(", ")}${manyLinks.length > 3 ? ", …" : ""}).`);
+  const manyPictures = crawled.filter((p) => p.imageIssuesOver);
+  if (manyPictures.length)
+    limitsHit.push(`${manyPictures.length === 1 ? "1 page has" : `${manyPictures.length} pages have`} more than ${IMAGE_ISSUE_LIMIT} pictures with missing or placeholder alt text; the first ${IMAGE_ISSUE_LIMIT} on each are listed (${manyPictures.slice(0, 3).map((p) => p.finalUrl).join(", ")}${manyPictures.length > 3 ? ", …" : ""}).`);
   const longText = crawled.filter((p) => p.overLimit?.textChars);
   if (longText.length)
     limitsHit.push(`${longText.length === 1 ? "1 page is" : `${longText.length} pages are`} longer than we read for the content and spelling checks; we read the first ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters of each (${longText.slice(0, 3).map((p) => p.finalUrl).join(", ")}${longText.length > 3 ? ", …" : ""}).`);
