@@ -1,5 +1,5 @@
 {
-  "_about": "The prompts the AI visibility step asks every platform, edited here without touching code. Placeholders: {city}, {state} (full name), {st} (two letters), {practice}, {service}. Service prompts repeat for each service the site has a page for (up to maxServices). The methodology appendix lists the exact prompts that ran.",
+  "_about": "The prompts the AI visibility step asks every platform, edited here without touching code. Placeholders: {city}, {state} (full name), {st} (two letters), {practice}, {service}. The local prompts depend on the kind of practice (lib/website-audit/practice-type.ts decides which): 'local' is a general practice, and 'localByType' holds the set for each other kind. Service prompts repeat for each service the site has a page for (up to maxServices). The methodology appendix lists the exact prompts that ran.",
   "maxServices": 8,
   "local": [
     "veterinarian near {city}",
@@ -10,6 +10,44 @@
     "vet accepting new patients in {city} {st}",
     "best cat vet near {city}"
   ],
+  "localByType": {
+    "mobile": [
+      "mobile vet in {city} {st}",
+      "vet that comes to your home in {city}",
+      "house call veterinarian near {city} {st}",
+      "at-home vet visit {city} {state}",
+      "best mobile veterinarian near {city}",
+      "in-home vet for my dog in {city} {st}",
+      "veterinarian near {city}"
+    ],
+    "emergency": [
+      "emergency vet {city} {st}",
+      "24 hour animal hospital near {city}",
+      "after hours vet in {city} {st}",
+      "emergency animal hospital open now near {city} {state}",
+      "best emergency vet in {city}",
+      "where to take my dog in an emergency in {city} {st}",
+      "pet emergency room near {city}"
+    ],
+    "urgent_care": [
+      "pet urgent care near {city} {st}",
+      "veterinary urgent care in {city}",
+      "same day vet appointment {city} {st}",
+      "walk in vet near {city} {state}",
+      "vet open late in {city} {st}",
+      "best pet urgent care in {city}",
+      "emergency vet {city} {st}"
+    ],
+    "cat": [
+      "cat vet in {city} {st}",
+      "best cat vet near {city}",
+      "cats only veterinarian {city} {st}",
+      "feline veterinarian near {city} {state}",
+      "cat friendly vet in {city}",
+      "vet for cats accepting new patients in {city} {st}",
+      "veterinarian near {city}"
+    ]
+  },
   "service": [
     "{service} near {city} {st}"
   ],

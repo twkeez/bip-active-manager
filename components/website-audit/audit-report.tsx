@@ -19,6 +19,7 @@ import { PLATFORM_LABEL } from "@/lib/website-audit/platforms";
 import { promotedServicesWithoutPage } from "@/lib/website-audit/services";
 import { realTypos } from "@/lib/website-audit/typos";
 import type { AiPlatform, AuditResults, CompetitorListing, CompetitorResults, Evidence, PageContent, ServiceComparison, WebsiteAuditRow } from "@/lib/website-audit/types";
+import { PRACTICE_TYPE_LABEL } from "@/lib/website-audit/practice-type";
 
 // The branded Website, SEO & AI Search Audit report (printed to PDF from
 // /website-audit-print/[id]), written for the practice owner, not for us:
@@ -1892,6 +1893,11 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
         {v && (
           <div className="pt-2">
             <p className="text-sm font-semibold text-slate-800">Every question we asked ({v.prompts.length})</p>
+            {v.practiceType && (
+              <p className="text-xs text-slate-600">
+                The &quot;looking for a vet&quot; questions were written for {PRACTICE_TYPE_LABEL[v.practiceType.type]}, because {v.practiceType.because}.
+              </p>
+            )}
             {(
               [
                 ["local", "Looking for a vet"],
