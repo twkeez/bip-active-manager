@@ -669,11 +669,11 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
           <p className="mt-3 text-[13px] text-slate-700">
             {`${planJobs.reduce((sum, f) => sum + f.ours.length, 0)} jobs from the action plan · ${siteJobs.length} to fix once for the whole site · ${jobCount} on ${pageList.length} ${pageList.length === 1 ? "page" : "pages"}`}
           </p>
-          <p className="mt-1 text-[12px] text-slate-600">Everything here comes from the same audit as the client&apos;s report. Tick each job off as it&apos;s done, then run the technical crawl again to confirm.</p>
+          <p className="mt-1 text-[12px] text-slate-600">For Beyond Indigo only: the client&apos;s copy of this audit is the Client highlights. Tick each job off as it&apos;s done, then run the technical crawl again to confirm.</p>
         </header>
 
         {planJobs.length > 0 && (
-          <Section n={num()} title="Jobs from the action plan" intro="What the client's report says Beyond Indigo will do, in the plan's order. Jobs marked 'client' wait on them.">
+          <Section n={num()} title="Jobs from the action plan" intro="What the audit's action plan says Beyond Indigo will do, in the plan's order. Jobs marked 'client' wait on them.">
             {planJobs.map((f) => (
               <div key={f.rank} className="rounded-xl border border-slate-200 px-4 py-3" style={{ boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
                 <p className="text-sm font-semibold text-slate-900" style={{ breakAfter: "avoid" }}>
@@ -1110,6 +1110,17 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
 
   return (
     <article className="mx-auto max-w-3xl space-y-8 text-slate-700">
+      {mode === "client" && (
+        <div className="rounded-2xl border-2 px-6 py-4" style={{ borderColor: INDIGO, breakInside: "avoid" }}>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: PINK }}>
+            Full audit · internal, not for the client
+          </p>
+          <p className="mt-1 text-[13px] text-slate-700">
+            The score, the action plan and every website finding, for Beyond Indigo&apos;s own use. It is written as if to the practice, but the copy that goes to them is the Client highlights. The
+            page-by-page jobs are in the Team worklist.
+          </p>
+        </div>
+      )}
       {/* Cover */}
       <header className="overflow-hidden rounded-3xl px-8 py-7 text-white" style={{ background: GRADIENT, breakInside: "avoid" }}>
         <BeyondIndigoLogo className="h-8 w-auto" />

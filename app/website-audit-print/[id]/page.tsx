@@ -41,25 +41,32 @@ export default async function WebsiteAuditPrintPage({ params, searchParams }: { 
   if (error) throw new Error(`Couldn't look up the last run: ${error.message}`);
   const previous = (earlier?.[0] as PreviousRun | undefined) ?? null;
 
-  // Written for a client (we look after their site) or a prospect (someone else does).
-  // An audit started from a client record is a client's; ?for= switches it.
+  // A client's audit prints the Client highlights (the only copy for the client), the full
+  // audit (internal) and the Team worklist (internal). A prospect's prints the Prospect
+  // report in place of the full audit. An address without ?for=, or asking for a version
+  // this audit doesn't have, opens the highlights for a client and the report for a prospect.
+  const isClient = audit.client_id != null;
+  const offered: [Audience, string][] = isClient
+    ? [
+        ["highlights", "Client highlights"],
+        ["client", "Full audit (internal)"],
+        ["team", "Team worklist (internal)"],
+      ]
+    : [
+        ["highlights", "Client highlights"],
+        ["prospect", "Prospect report"],
+        ["team", "Team worklist (internal)"],
+      ];
   const asked = (await searchParams).for;
-  const audience: Audience = asked === "client" || asked === "prospect" || asked === "team" || asked === "highlights" ? asked : audit.client_id != null ? "client" : "prospect";
+  const audience: Audience = offered.find(([key]) => key === asked)?.[0] ?? (isClient ? "highlights" : "prospect");
 
   return (
     <ReportPrintShell
-      title={audience === "team" ? `${audit.practice_name} · Team worklist · Beyond Indigo Pets` : audience === "highlights" ? `${audit.practice_name} · Highlights · Beyond Indigo Pets` : `${audit.practice_name} · Website, SEO & AI Search Audit · Beyond Indigo Pets`}
+      title={audience === "team" ? `${audit.practice_name} · Team worklist · Beyond Indigo Pets` : audience === "highlights" ? `${audit.practice_name} · Highlights · Beyond Indigo Pets` : audience === "client" ? `${audit.practice_name} · Full audit (internal) · Beyond Indigo Pets` : `${audit.practice_name} · Website, SEO & AI Search Audit · Beyond Indigo Pets`}
       warnings={practiceMatchProblems(audit, audit.results).map((p) => p.detail)}
       versions={{
         current: audience,
-        links: (
-          [
-            ["highlights", "Client highlights"],
-            ["client", "Client report"],
-            ["prospect", "Prospect report"],
-            ["team", "Team worklist"],
-          ] as const
-        ).map(([key, label]) => ({ key, label, href: `/website-audit-print/${audit.id}?for=${key}` })),
+        links: offered.map(([key, label]) => ({ key, label, href: `/website-audit-print/${audit.id}?for=${key}` })),
       }}
     >
       <AuditReport audit={audit} previous={previous} audience={audience} />
