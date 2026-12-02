@@ -1,3 +1,4 @@
+import type { PracticeTypeFinding } from "@/lib/website-audit/practice-type";
 // The Website, SEO & AI Search Audit's results: one JSON document per run
 // (website_audits.results), filled section by section as each step runs.
 
@@ -297,6 +298,8 @@ export type AiVisibilityResults = {
   profile: "consumer" | "economy";
   /** Google location used for AI Overview and AI Mode. */
   location: string;
+  /** The kind of practice the local questions were chosen for, and why. Absent on audits from before December 2026 (general questions). */
+  practiceType?: PracticeTypeFinding;
   prompts: AiPrompt[];
   runs: PromptRun[];
   /** Model (or source) used per platform, for the methodology appendix. */

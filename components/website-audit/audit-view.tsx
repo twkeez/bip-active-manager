@@ -10,6 +10,7 @@ import { practiceMatchProblems } from "@/lib/website-audit/practice-match";
 import { promotedServicesWithoutPage } from "@/lib/website-audit/services";
 import { realTypos } from "@/lib/website-audit/typos";
 import { isCanadian } from "@/lib/website-audit/site-location";
+import { PRACTICE_TYPE_LABEL } from "@/lib/website-audit/practice-type";
 import {
   AUDIT_STAGES,
   type AiVisibilityResults,
@@ -212,6 +213,12 @@ function AiVisibilityPanel({ v }: { v: AiVisibilityResults }) {
         <p className="border-b border-bip-border px-4 py-2 text-xs text-bip-muted">
           <span className="font-semibold text-bip-text">Our prompt set:</span> {v.prompts.length} questions asked on{" "}
           {new Date(v.ranAt).toLocaleDateString()}, Google results for {v.location}.
+          {v.practiceType && (
+            <>
+              {" "}
+              Questions written for {PRACTICE_TYPE_LABEL[v.practiceType.type]}, because {v.practiceType.because}.
+            </>
+          )}
         </p>
         <table className="w-full text-sm">
           <thead>

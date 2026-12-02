@@ -7,6 +7,7 @@ import { isCanadian, splitTypedLocation } from "@/lib/website-audit/site-locatio
 import { AI_PLATFORMS, PLATFORM_LABEL } from "@/lib/website-audit/platforms";
 import platformConfig from "@/lib/website-audit/config/platforms.json";
 import promptConfig from "@/lib/website-audit/config/prompts.json";
+import { detectPracticeType, type PracticeType } from "@/lib/website-audit/practice-type";
 import type {
   AiPlatform,
   AiPrompt,
@@ -72,8 +73,14 @@ export function servicesFromCrawl(crawl: TechnicalCrawl | undefined): string[] {
   return [...seen.values()];
 }
 
+/** The local questions for this kind of practice; a kind with no set of its own gets the general one. */
+function localTemplates(type: PracticeType): string[] {
+  const byType = promptConfig.localByType as Partial<Record<PracticeType, string[]>>;
+  return type !== "general" && byType[type]?.length ? byType[type]! : promptConfig.local;
+}
+
 /** The fixed prompt set, from config/prompts.json. */
-export function buildPrompts(practice: Practice, services: string[]): AiPrompt[] {
+export function buildPrompts(practice: Practice, services: string[], type: PracticeType = "general"): AiPrompt[] {
   const city = practice.city?.trim() || "";
   const fill = (template: string, service = "") =>
     template
@@ -88,7 +95,7 @@ export function buildPrompts(practice: Practice, services: string[]): AiPrompt[]
   const add = (kind: AiPrompt["kind"], text: string) => {
     if (text && !prompts.some((p) => p.text === text)) prompts.push({ id: `p${prompts.length + 1}`, kind, text });
   };
-  for (const t of promptConfig.local) add("local", fill(t));
+  for (const t of localTemplates(type)) add("local", fill(t));
   for (const service of services.slice(0, promptConfig.maxServices)) for (const t of promptConfig.service) add("service", fill(t, service));
   for (const t of promptConfig.informational) add("informational", fill(t));
   return prompts;
@@ -280,7 +287,9 @@ export async function checkAiVisibility(
   const domain = bareDomain(practice.domain);
   const serpLocation = [practice.city?.trim(), stateName(practice.state), "United States"].filter(Boolean).join(",");
 
-  const prompts = previous?.prompts ?? buildPrompts(practice, servicesFromCrawl(crawl));
+  // A run being finished keeps the questions it started with, and the kind of practice they were chosen for.
+  const practiceType = previous ? previous.practiceType : detectPracticeType(practice.practiceName, crawl);
+  const prompts = previous?.prompts ?? buildPrompts(practice, servicesFromCrawl(crawl), practiceType?.type);
   const runs: PromptRun[] = (previous?.runs ?? []).filter((r) => !r.error);
   let cost = previous?.costUsd ?? 0;
 
@@ -332,6 +341,7 @@ export async function checkAiVisibility(
     ranAt: new Date().toISOString(),
     profile,
     location: serpLocation,
+    practiceType,
     prompts,
     runs,
     models,
