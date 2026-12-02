@@ -46,7 +46,14 @@ function linkIndex(pages: CrawlPage[], keyOf: (url: string) => string = pageKey)
   return (url) => [...(from.get(keyOf(url)) ?? [])].sort();
 }
 
-const AREA: Record<LinkAnchor["area"], string> = { menu: "in the menu", footer: "in the footer", body: "in the page text" };
+const AREA: Record<LinkAnchor["area"], string> = {
+  menu: "in the menu",
+  mobile_menu: "in the phone menu (the slide-out menu behind the three-line icon; look on a phone or a narrow browser window)",
+  footer: "in the footer",
+  body: "in the page text",
+};
+/** "the footer", "the menu", "the phone menu": the shared part a link on many pages sits in. */
+const sharedPart = (area: LinkAnchor["area"] | undefined) => (area === "footer" ? "the footer" : area === "mobile_menu" ? "the phone menu" : area === "menu" ? "the menu" : "the menu or footer");
 
 /** "gbj.com/vote" written without https:// opens as a page on the practice's own site. */
 const missingScheme = (href: string) => !/^(https?:|\/|#|\.|mailto:|tel:)/i.test(href) && /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(href);
@@ -434,7 +441,7 @@ export function technicalFindings(t: TechnicalCrawl): Finding[] {
           const on = linkedFrom(g.url).length ? linkedFrom(g.url) : g.linkedFrom;
           if (siteWide(on)) {
             const a = on.flatMap((page) => anchorsTo(page, g.url))[0];
-            const label = `On ${on.length} pages (${a ? a.area === "footer" ? "the footer" : "the menu" : "the menu or footer"})`;
+            const label = `On ${on.length} pages (${sharedPart(a?.area)})`;
             const what = a ? describeAnchor(a) : "a link";
             const instead = likelyReplacement(g.url, liveUrls);
             byPage.set(label, [...(byPage.get(label) ?? []), `${what.charAt(0).toUpperCase()}${what.slice(1)} goes to ${g.url}, which ${status}.${a ? hrefFault(a) : ""}${instead ? ` It probably should go to ${instead}.` : ""}`]);
@@ -470,7 +477,7 @@ export function technicalFindings(t: TechnicalCrawl): Finding[] {
           const what = first ? describeAnchor({ url: d.url, href: d.url, text: first.text, area: first.area }) : "a link";
           const line = (context?: string) => `${what.charAt(0).toUpperCase()}${what.slice(1)} goes to ${d.url}, which ${WHY[d.why]}.${context ? ` Search the page for: "${context}"` : ""}`;
           if (ok.length >= 5 && d.pages >= Math.ceil(ok.length * 0.8)) {
-            const label = `On ${d.pages} pages (${first?.area === "footer" ? "the footer" : first?.area === "menu" ? "the menu" : "the menu or footer"})`;
+            const label = `On ${d.pages} pages (${sharedPart(first?.area)})`;
             byPage.set(label, [...(byPage.get(label) ?? []), line()]);
             continue;
           }

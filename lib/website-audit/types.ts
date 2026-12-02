@@ -1,3 +1,4 @@
+import type { PageAreas } from "@/lib/website-audit/page-areas";
 import type { PracticeTypeFinding } from "@/lib/website-audit/practice-type";
 // The Website, SEO & AI Search Audit's results: one JSON document per run
 // (website_audits.results), filled section by section as each step runs.
@@ -39,6 +40,13 @@ export type CrawlPage = {
   /** Visible text, for the content pass. */
   text: string;
   navLinks: { text: string; href: string }[];
+  /**
+   * The words in the page's shared parts (top bar, phone menu, footer; 3,000
+   * characters kept of each) and its content headings in order, so a finding
+   * can say where on the page it is. Crawls from December 2, 2026 on.
+   */
+  areas?: PageAreas;
+  headings?: string[];
   /** Links to other pages on the same site (absolute, no #fragment). */
   links: string[];
   /**
@@ -65,7 +73,8 @@ export type DeadExternalLink = {
 };
 
 /** `context`: the sentence or list item around the link, so it can be searched for on the page (crawls from 2026-11-11). */
-export type LinkAnchor = { url: string; href: string; text: string; area: "menu" | "footer" | "body"; context?: string };
+/** `area`: "menu" is the bar at the top of the page; "mobile_menu" the slide-out phone menu (crawls from December 2, 2026 on). */
+export type LinkAnchor = { url: string; href: string; text: string; area: "menu" | "mobile_menu" | "footer" | "body"; context?: string };
 
 export type CrawlSummary = {
   domain: string;

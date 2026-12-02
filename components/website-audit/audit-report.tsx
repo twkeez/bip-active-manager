@@ -19,6 +19,7 @@ import { PLATFORM_LABEL } from "@/lib/website-audit/platforms";
 import { promotedServicesWithoutPage } from "@/lib/website-audit/services";
 import { realTypos } from "@/lib/website-audit/typos";
 import type { AiPlatform, AuditResults, CompetitorListing, CompetitorResults, Evidence, PageContent, ServiceComparison, WebsiteAuditRow } from "@/lib/website-audit/types";
+import { areaWords, describePlaces, placesOf } from "@/lib/website-audit/page-areas";
 import { PRACTICE_TYPE_LABEL } from "@/lib/website-audit/practice-type";
 
 // The branded Website, SEO & AI Search Audit report (printed to PDF from
@@ -541,6 +542,13 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
     if (page.title && squash(page.title).includes(q) && !inText)
       return `Where: the page title, which is the text on the browser tab and the link in Google results, not on the page itself. It reads "${page.title}".`;
     if (page.h1s.some((h) => squash(h).includes(q))) return "Where: the main headline at the top of the page.";
+    // The part of the page it is in, when the crawl recorded the page's parts.
+    const places = placesOf(page, quote);
+    if (places.length) {
+      const near = places.some((pl) => pl.area === "content") && q.split(" ").length <= 4 ? around(source, quote) : null;
+      const shared = places.some((pl) => pl.area !== "content");
+      return `Where: ${describePlaces(places)}.${shared ? " That part is the same on every page, so fix it once there." : ""}${near ? ` Search the page for: "${near}"` : ""}`;
+    }
     if (page.navLinks.some((l) => squash(l.text) === q || (!inText && squash(l.text).includes(q)))) return "Where: the website menu.";
     // A word or two in the page text is hard to spot: give the words around it.
     if (inText && q.split(" ").length <= 4) {
@@ -561,9 +569,28 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
           ? "in the page title: the text on the browser tab and in Google results, not on the page itself"
           : `in the ${ty.where}`;
     const fix = `"${ty.text}" should be "${ty.suggestion}"`;
+    // The part of each page it is in (crawls from December 2, 2026 on): a shared part is fixed once, not page by page.
+    const placed = on.map((url) => ({ url, places: placesOf(crawled.get(url) ?? crawled.get(url.replace(/\/$/, "")) ?? crawled.get(`${url}/`), ty.text) }));
+    const sharedParts = distinct(placed.flatMap((x) => x.places.filter((pl) => pl.area !== "content").map((pl) => pl.area)));
+    const inContent = placed.flatMap((x) => x.places.filter((pl) => pl.area === "content").map((pl) => ({ url: x.url, heading: pl.heading })));
+    if (sharedParts.length && ty.where !== "url" && ty.where !== "title") {
+      const parts = sharedParts.map((area) => areaWords(area)).join("; and ");
+      const also = inContent.length
+        ? ` It is also in the content of ${inContent.length === 1 ? "one page" : `${inContent.length} pages`}, listed here: fix ${inContent.length === 1 ? "that one" : "each"} on its own page.`
+        : "";
+      return {
+        label: fix,
+        note: `Where: ${parts}. That part is the same on every page (${on.length === 1 ? "found on 1 page read" : `found on ${on.length} pages read`}), so fix it once there.${also}`,
+        ...(inContent.length ? { items: inContent.map((c) => `${c.url}${c.heading ? ` (under the heading "${c.heading}")` : ""}`) } : {}),
+      };
+    }
+    const headingOn = new Map(inContent.map((c) => [c.url, c.heading]));
     if (on.length === 1) {
       const near = ty.where === "text" || ty.where === "heading" ? around(on[0], ty.text) : null;
-      return { url: on[0], note: `${fix} (${where})${near ? `. Search the page for: "${near}"` : ""}` };
+      const under = headingOn.get(on[0]);
+      // A mistake in a heading: name that heading, not "the heading, under the heading".
+      const place = under && ty.where === "heading" && under.includes(ty.text) ? `in the heading "${under}"` : `${where}${under ? `, under the heading "${under}"` : ""}`;
+      return { url: on[0], note: `${fix} (${place})${near ? `. Search the page for: "${near}"` : ""}` };
     }
     // On several pages because they all list one page's title (a "recent posts" box): name that page, where the one fix is.
     const needle = ty.text.toLowerCase();
@@ -577,7 +604,7 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
     }
     // The same menu on every page: one fix in the menu, not a page list.
     if (ty.where === "menu" && on.length >= 5) return { label: fix, note: `in the website menu, so it shows on ${on.length} pages; fix it once in the menu` };
-    return { label: fix, note: `${where}, on ${on.length} pages`, items: on };
+    return { label: fix, note: `${where}, on ${on.length} pages`, items: on.map((url) => (headingOn.get(url) ? `${url} (under the heading "${headingOn.get(url)}")` : url)) };
   });
   const reviews = a?.google.reviews ?? [];
   const answeredReviews = reviews.filter((rv) => rv.ownerAnswered).length;
