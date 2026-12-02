@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 import { extractSchemaTypes } from "@/lib/seo/schema";
 import { archiveTypeOf, isListingPage } from "@/lib/website-audit/archive";
 import type { CrawlPage, CrawlSummary, DeadExternalLink, LinkAnchor, RedirectHop, SitemapGap, SlashVariantCheck, SoftError, TechnicalCrawl } from "@/lib/website-audit/types";
+import { areaOfElement, readPageAreas } from "@/lib/website-audit/page-areas";
 
 // Section 3 of the Website, SEO & AI Search Audit: one polite pass over every
 // URL the site's sitemaps list, on both the bare and www host. Unlike the
@@ -267,7 +268,8 @@ export function analyzeHtml(html: string, finalUrl: string): Omit<CrawlPage, "ur
   /** A link's words (or its image's alt text), where it sits and the sentence around it. */
   const describe = ($el: ReturnType<typeof $>, url: string, href: string): LinkAnchor => {
     const text = ($el.text().replace(/\s+/g, " ").trim() || $el.attr("aria-label") || $el.find("img[alt]").attr("alt") || "").trim().slice(0, 80);
-    const area: LinkAnchor["area"] = $el.closest("footer").length ? "footer" : $el.closest("nav, header").length ? "menu" : "body";
+    const part = areaOfElement($el.get(0) as unknown as Parameters<typeof areaOfElement>[0]);
+    const area: LinkAnchor["area"] = part === "header" ? "menu" : part === "content" ? "body" : part;
     const block = $el.closest("p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote, dd, figcaption");
     const context = linkContext((block.length ? block : $el.parent()).text(), text);
     return { url, href: href.trim(), text, area, ...(context ? { context } : {}) };
@@ -306,6 +308,8 @@ export function analyzeHtml(html: string, finalUrl: string): Omit<CrawlPage, "ur
     .get()
     .filter((link) => link.text);
 
+  const { areas, headings } = readPageAreas($);
+
   return {
     title,
     titleLength: title?.length ?? 0,
@@ -323,6 +327,8 @@ export function analyzeHtml(html: string, finalUrl: string): Omit<CrawlPage, "ur
     https: finalUrl.startsWith("https://"),
     hasViewport,
     text: text.slice(0, MAX_TEXT_CHARS),
+    areas,
+    headings,
     navLinks: navLinks.slice(0, 80),
     links: [...links].slice(0, MAX_LINKS_PER_PAGE),
     // Pruned to the links that turn out bad once the whole crawl is done.
