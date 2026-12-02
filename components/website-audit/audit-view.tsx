@@ -505,25 +505,37 @@ export default function WebsiteAuditView({ audit }: { audit: WebsiteAuditRow }) 
           </p>
         </div>
         <div className="flex gap-2">
-          {audit.results.score && (
-            <a
-              href={`/website-audit-print/${audit.id}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md bg-bip-accent px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-            >
-              <FileText size={14} /> Report (PDF)
-            </a>
-          )}
+          {/* A client gets the highlights and nothing else; the full audit and the worklist are ours. */}
           {audit.results.score && audit.client_id != null && (
             <a
               href={`/website-audit-print/${audit.id}?for=highlights`}
               target="_blank"
               rel="noreferrer"
-              title="The good-news copy for the client: what's working, with no website findings or fix lists"
-              className="inline-flex items-center gap-1.5 rounded-md border border-bip-border px-3 py-1.5 text-sm text-bip-text hover:bg-bip-card"
+              title="The only copy for the client: what's working, with no website findings or fix lists"
+              className="inline-flex items-center gap-1.5 rounded-md bg-bip-accent px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
             >
               <FileText size={14} /> Client highlights
+            </a>
+          )}
+          {audit.results.score && audit.client_id == null && (
+            <a
+              href={`/website-audit-print/${audit.id}?for=prospect`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md bg-bip-accent px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+            >
+              <FileText size={14} /> Prospect report (PDF)
+            </a>
+          )}
+          {audit.results.score && audit.client_id != null && (
+            <a
+              href={`/website-audit-print/${audit.id}?for=client`}
+              target="_blank"
+              rel="noreferrer"
+              title="Internal, not for the client: the score, the action plan and every website finding"
+              className="inline-flex items-center gap-1.5 rounded-md border border-bip-border px-3 py-1.5 text-sm text-bip-text hover:bg-bip-card"
+            >
+              <FileText size={14} /> Full audit (internal)
             </a>
           )}
           {audit.results.score && (
@@ -531,9 +543,10 @@ export default function WebsiteAuditView({ audit }: { audit: WebsiteAuditRow }) 
               href={`/website-audit-print/${audit.id}?for=team`}
               target="_blank"
               rel="noreferrer"
+              title="Internal, not for the client: every job, with where on the page it is"
               className="inline-flex items-center gap-1.5 rounded-md border border-bip-border px-3 py-1.5 text-sm text-bip-text hover:bg-bip-card"
             >
-              <FileText size={14} /> Team worklist
+              <FileText size={14} /> Team worklist (internal)
             </a>
           )}
           <a href={`/api/website-audits/${audit.id}/json`} className="inline-flex items-center gap-1.5 rounded-md border border-bip-border px-3 py-1.5 text-sm text-bip-text hover:bg-bip-card">
