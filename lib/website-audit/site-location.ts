@@ -1,4 +1,5 @@
 import { codeForName, regionName } from "@/lib/onboarding/research-location";
+import { sanitizeJsonLd } from "@/lib/seo/schema";
 
 // Where a practice is, read from its own website, so an audit doesn't depend
 // on a town someone typed. Q1 Veterinary Hospital's audit (#10, 2026-11-12) was
@@ -51,7 +52,10 @@ function structuredAddresses(html: string): { locality?: unknown; region?: unkno
   };
   for (const match of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
-      walk(JSON.parse(match[1]));
+      // Comments and trailing commas are taken out first: a template's "// banner" line at the
+      // top of the block made a practice's own address unreadable, and the audit took the town
+      // of the after-hours emergency hospital named on its home page instead.
+      walk(JSON.parse(sanitizeJsonLd(match[1])));
     } catch {
       // A broken block is skipped; the visible address is read instead.
     }

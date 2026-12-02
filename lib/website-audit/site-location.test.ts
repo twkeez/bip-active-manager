@@ -54,3 +54,16 @@ describe("isCanadian", () => {
     expect(isCanadian("Jenison", null)).toBe(false);
   });
 });
+
+describe("structured data with a comment in it", () => {
+  it("still reads the practice's own address, not another business named on the page", async () => {
+    const { locationFromHtml } = await import("./site-location");
+    const html = `<script type="application/ld+json">
+      // Example Template V1
+      { "@type": "VeterinaryCare", "address": { "@type": "PostalAddress", "addressLocality": "Maple Grove", "addressRegion": "GA", "postalCode": "30100", } }
+    </script>
+    <p><span>12 Sample Rd,</span> <span>Maple Grove,</span> <span>GA 30100</span></p>
+    <p>After hours: Example Emergency Vet<br>900 Other Parkway<br>Bigtown, GA 30300</p>`;
+    expect(locationFromHtml(html)).toMatchObject({ city: "Maple Grove", state: "GA", source: "structured data" });
+  });
+});

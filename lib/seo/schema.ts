@@ -12,7 +12,7 @@ import * as cheerio from "cheerio";
 // false "no schema" on pages that clearly have it. Operates on the original,
 // newline-preserved script text — a collapsed one-liner would let a `//`
 // comment swallow the whole object.
-function sanitizeJsonLd(raw: string) {
+export function sanitizeJsonLd(raw: string) {
   return raw
     .replace(/^\s*\/\/.*$/gm, "") // full-line // comments (leaves // inside URLs alone)
     .replace(/\/\*[\s\S]*?\*\//g, "") // /* ... */ block comments
