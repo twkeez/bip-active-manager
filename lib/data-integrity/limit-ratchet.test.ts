@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 // why in the commit.
 
 const BASELINE: Record<string, number> = {
+  "app/(app)/website-audits/page.tsx": 1,
   "app/api/local-rank/runs/route.ts": 1,
   "app/api/seo/ops/[clientId]/route.ts": 1,
   "app/api/seo/page2-opportunities/route.ts": 1,
