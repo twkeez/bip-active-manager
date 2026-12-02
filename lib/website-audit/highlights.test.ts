@@ -8,6 +8,7 @@ import {
   examplePrompt,
   farEnoughApart,
   highlightsNotReady,
+  nearbyComparison,
 } from "@/lib/website-audit/highlights";
 import type { AiPrompt, AuditResults, PromptRun } from "@/lib/website-audit/types";
 
@@ -197,5 +198,34 @@ describe("the reviews section", () => {
     expect(
       reviewSiteUse([run(true, ["yelp.com", "example-vet.com"]), run(true, ["maps.google.com", "www.yelp.com"]), run(true, ["notgoogle.com", "petmd.com"]), run(false, ["yelp.com"])]),
     ).toEqual({ answers: 3, citing: 2, sites: ["Yelp", "Google"] });
+  });
+});
+
+describe("nearbyComparison", () => {
+  const vet = (name: string, rating: number | null, reviewCount: number | null, isYou = false) => ({ name, rating, reviewCount, isYou });
+  it("says where the rating stands and names the vets with more reviews, most first", () => {
+    const out = nearbyComparison({ rating: 4.9, reviewCount: 411 }, [
+      vet("Maple Street Vet", 4.7, 1400),
+      vet("Oak Hill Animal Clinic", 4.9, 740),
+      vet("Riverbend Pet Hospital", 4.6, 1068),
+      vet("Small Paws Vet", 4.2, 90),
+      vet("Example Animal Hospital", 4.9, 411, true),
+    ]);
+    expect(out?.count).toBe(4);
+    expect(out?.rating).toBe("None of the 4 vets Google Maps shows near you has a higher rating than your 4.9★: you are ahead of 3 and level with the other one.");
+    expect(out?.reviews).toBe("Your 411 reviews are more than 1 of them has. The ones with more are Maple Street Vet (1,400), Riverbend Pet Hospital (1,068) and Oak Hill Animal Clinic (740).");
+  });
+  it("states a comparison that isn't in the practice's favour", () => {
+    const out = nearbyComparison({ rating: 4.3, reviewCount: 20 }, [vet("A Vet", 4.8, 300), vet("B Vet", 4.9, 200), vet("C Vet", 4.1, 150), vet("D Vet", 4.7, 100)]);
+    expect(out?.rating).toBe("Your 4.3★ rating is higher than 1 of the 4 vets Google Maps shows near you and lower than 3.");
+    expect(out?.reviews).toBe("All 4 have more reviews than your 20, led by A Vet (300), B Vet (200) and C Vet (150).");
+  });
+  it("says so when nobody is ahead", () => {
+    const out = nearbyComparison({ rating: 5, reviewCount: 900 }, [vet("A Vet", 4.8, 300), vet("B Vet", 4.9, 200)]);
+    expect(out?.rating).toBe("Your 5.0★ rating is higher than all 2 vets Google Maps shows near you.");
+    expect(out?.reviews).toBe("Your 900 reviews are more than any of them has.");
+  });
+  it("is null with nobody to compare against", () => {
+    expect(nearbyComparison({ rating: 4.9, reviewCount: 10 }, [vet("Example Animal Hospital", 4.9, 10, true)])).toBeNull();
   });
 });

@@ -196,3 +196,54 @@ export function reviewSiteUse(runs: Pick<PromptRun, "answered" | "citedDomains">
   }
   return { answers: answered.length, citing, sites: [...tally.entries()].sort((a, b) => b[1] - a[1]).map(([label]) => label) };
 }
+
+/** How many nearby vets with more reviews are named in the client's copy. */
+export const NAMED_AHEAD = 3;
+
+/**
+ * The practice against the vets one Google Maps search showed near it, in two
+ * plain sentences: the rating, then the number of reviews. Counted, not
+ * written by AI, so it reads the same on every run. Null when there is
+ * nothing to compare.
+ */
+export function nearbyComparison(
+  you: { rating: number | null; reviewCount: number | null },
+  listings: { name: string; rating: number | null; reviewCount: number | null; isYou: boolean }[],
+): { rating: string | null; reviews: string | null; count: number } | null {
+  const others = listings.filter((l) => !l.isYou);
+  const total = others.length;
+  if (!total) return null;
+  const num = (n: number) => n.toLocaleString("en-US");
+  const vets = (n: number) => (n === 1 ? "1 vet" : `${n} vets`);
+  let rating: string | null = null;
+  const rated = others.filter((l) => l.rating != null);
+  if (you.rating != null && rated.length) {
+    const yours = `${you.rating.toFixed(1)}★ rating`;
+    const higher = rated.filter((l) => (l.rating as number) < you.rating!).length;
+    const lower = rated.filter((l) => (l.rating as number) > you.rating!).length;
+    const level = rated.length - higher - lower;
+    const of = rated.length === total ? `the ${vets(total)}` : `the ${vets(rated.length)} with a rating among the ${total}`;
+    if (higher === rated.length) rating = rated.length === total && total > 1 ? `Your ${yours} is higher than all ${total} vets Google Maps shows near you.` : `Your ${yours} is higher than that of ${of} Google Maps shows near you.`;
+    else if (lower === 0 && higher === 0) rating = `Your ${yours} is level with ${of} Google Maps shows near you.`;
+    else if (lower === 0) rating = `None of ${of} Google Maps shows near you has a higher rating than your ${you.rating.toFixed(1)}★: you are ahead of ${higher} and level with ${level === 1 ? "the other one" : `the other ${level}`}.`;
+    else rating = `Your ${yours} is higher than ${higher === 0 ? "none" : higher} of ${of} Google Maps shows near you${level ? `, level with ${level}` : ""} and lower than ${lower}.`;
+  }
+  let reviews: string | null = null;
+  const counted = others.filter((l) => l.reviewCount != null);
+  if (you.reviewCount != null && counted.length) {
+    const ahead = counted.filter((l) => (l.reviewCount as number) > you.reviewCount!).sort((a, b) => (b.reviewCount as number) - (a.reviewCount as number));
+    const behind = counted.filter((l) => (l.reviewCount as number) < you.reviewCount!).length;
+    const yours = `${num(you.reviewCount)} ${you.reviewCount === 1 ? "review" : "reviews"}`;
+    if (!ahead.length) reviews = behind === counted.length ? `Your ${yours} are more than any of them has.` : `None of them has more reviews than your ${yours}.`;
+    else {
+      const named = ahead.slice(0, NAMED_AHEAD).map((l) => `${l.name} (${num(l.reviewCount as number)})`);
+      const list = named.join(", ").replace(/, ([^,]*)$/, " and $1");
+      const rest = ahead.length - named.length;
+      reviews =
+        behind === 0
+          ? `${ahead.length === 1 ? "One of them has" : ahead.length === total ? `All ${total} have` : `${ahead.length} of them have`} more reviews than your ${num(you.reviewCount)}${rest > 0 ? ", led by" : ":"} ${list}.`
+          : `Your ${yours} are more than ${behind} of them ${behind === 1 ? "has" : "have"}. ${ahead.length === 1 ? "The one with more is" : rest > 0 ? `${ahead.length} have more, led by` : "The ones with more are"} ${list}.`;
+    }
+  }
+  return rating || reviews ? { rating, reviews, count: total } : null;
+}

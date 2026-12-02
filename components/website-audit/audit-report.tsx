@@ -12,7 +12,7 @@ import {
   type MetricComparison,
 } from "@/lib/website-audit/compare";
 import { SIDE_SERVICES, standing } from "@/lib/website-audit/competitors";
-import { RECENT_REVIEW_DAYS, backedByLine, checkedStrengths, clientPositioningLine, clientWords, countWord, examplePrompt, highlightsNotReady, recentReviews, reviewSiteUse } from "@/lib/website-audit/highlights";
+import { RECENT_REVIEW_DAYS, backedByLine, checkedStrengths, clientPositioningLine, clientWords, countWord, examplePrompt, highlightsNotReady, nearbyComparison, recentReviews, reviewSiteUse } from "@/lib/website-audit/highlights";
 import { doctorKeys } from "@/lib/website-audit/doctors";
 import { crawlLimits, jobOf, notChecked, shortTitle, technicalFindings, type FindingDetail } from "@/lib/website-audit/findings";
 import { PLATFORM_LABEL } from "@/lib/website-audit/platforms";
@@ -669,10 +669,10 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
     for (const d of typoDetails) if (d.url) onPage(d.url, { job: "Spelling", note: d.note });
     if (spellingOnce.length) siteJobs.push({ job: "Spelling", text: "Mistakes that show on several pages but are fixed in one place.", details: spellingOnce });
     // Headline suggestions: not for blog posts (the plan wants those as questions) or policy pages.
-    for (const p of pages) {
-      if (!p.recommendedH1 || p.recommendedH1 === p.currentH1 || p.pageType === "blog_post" || /privacy|terms|polic/i.test(p.url)) continue;
-      onPage(p.url, { job: "Suggested headline (once the client agrees)", note: `Change "${p.currentH1 ?? "(none)"}" to "${p.recommendedH1}".${p.secondaryLine ? ` Keep underneath: "${p.secondaryLine}"` : ""}` });
-    }
+    // They change the practice's own wording, so they sit in the strategist's part until the client says yes.
+    const headlineIdeas = pages
+      .filter((p) => p.recommendedH1 && p.recommendedH1 !== p.currentH1 && p.pageType !== "blog_post" && !/privacy|terms|polic/i.test(p.url))
+      .map((p) => ({ url: p.url, from: p.currentH1 ?? "(none)", to: p.recommendedH1 as string, keep: p.secondaryLine }));
     const isHome = (u: string) => {
       try {
         return new URL(u).pathname === "/";
@@ -684,6 +684,20 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
     const planJobs = fixes.map((f) => ({ ...f, ours: (f.steps ?? []).filter((x) => DEV_STEP.test(x)), theirs: (f.steps ?? []).filter((x) => OWNER_STEP.test(x)) }));
     const limits = t ? crawlLimits(t) : null;
     const jobCount = pageList.reduce((sum, [, jobs]) => sum + jobs.length, 0);
+    // Two parts: what our own team fixes, and what only the practice can do or agree to.
+    const ourPlan = planJobs.filter((f) => f.ours.length > 0);
+    const clientPlan = planJobs.filter((f) => f.theirs.length > 0);
+    const ourCount = ourPlan.reduce((sum, f) => sum + f.ours.length, 0) + siteJobs.length + jobCount;
+    const clientCount = clientPlan.reduce((sum, f) => sum + f.theirs.length, 0) + headlineIdeas.length;
+    const partHeading = (part: string, title: string, blurb: string) => (
+      <div className="rounded-2xl px-6 py-4 text-white" style={{ background: GRADIENT, breakInside: "avoid", breakAfter: "avoid" }}>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/75">{part}</p>
+        <p className="mt-0.5 text-xl font-semibold" style={{ fontFamily: "var(--font-heading)" }}>
+          {title}
+        </p>
+        <p className="mt-1 text-[13px] leading-snug text-white/90">{blurb}</p>
+      </div>
+    );
     return (
       <article className="mx-auto max-w-3xl space-y-8 text-slate-700">
         <header className="rounded-2xl border-2 px-6 py-5" style={{ borderColor: INDIGO, breakInside: "avoid" }}>
@@ -699,14 +713,20 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
             {t && ` · website checked ${dateOf(t.crawledAt)}`}
           </p>
           <p className="mt-3 text-[13px] text-slate-700">
-            {`${planJobs.reduce((sum, f) => sum + f.ours.length, 0)} jobs from the action plan · ${siteJobs.length} to fix once for the whole site · ${jobCount} on ${pageList.length} ${pageList.length === 1 ? "page" : "pages"}`}
+            {`Part 1, for our team: ${ourPlan.reduce((sum, f) => sum + f.ours.length, 0)} jobs from the action plan · ${siteJobs.length} to fix once for the whole site · ${jobCount} on ${pageList.length} ${pageList.length === 1 ? "page" : "pages"}`}
+          </p>
+          <p className="text-[13px] text-slate-700">
+            {`Part 2, for the strategist to raise with the client: ${clientPlan.reduce((sum, f) => sum + f.theirs.length, 0)} recommendations · ${headlineIdeas.length} headline ${headlineIdeas.length === 1 ? "change" : "changes"} needing their OK`}
           </p>
           <p className="mt-1 text-[12px] text-slate-600">For Beyond Indigo only: the client&apos;s copy of this audit is the Client highlights. Tick each job off as it&apos;s done, then run the technical crawl again to confirm.</p>
         </header>
 
-        {planJobs.length > 0 && (
-          <Section n={num()} title="Jobs from the action plan" intro="What the audit's action plan says Beyond Indigo will do, in the plan's order. Jobs marked 'client' wait on them.">
-            {planJobs.map((f) => (
+        {partHeading("Part 1", "For the Beyond Indigo team to fix", "Technical fixes and errors on the website that we can make ourselves, without asking the client for anything.")}
+        {ourCount === 0 && <p className="text-[13px] text-slate-700">Nothing for our team on this run.</p>}
+
+        {ourPlan.length > 0 && (
+          <Section n={num()} title="Jobs from the action plan" intro="What the audit's action plan says Beyond Indigo will do, in the plan's order.">
+            {ourPlan.map((f) => (
               <div key={f.rank} className="rounded-xl border border-slate-200 px-4 py-3" style={{ boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
                 <p className="text-sm font-semibold text-slate-900" style={{ breakAfter: "avoid" }}>
                   {f.rank}. {voice(f.fix)}
@@ -718,13 +738,10 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
                       <span>{step.replace(DEV_STEP, "").replace(/^./, (ch) => ch.toUpperCase())}</span>
                     </li>
                   ))}
-                  {f.theirs.map((step) => (
-                    <li key={step} className="flex gap-2 text-slate-600" style={{ breakInside: "avoid" }}>
-                      <span className="mt-0.5 shrink-0 rounded bg-slate-100 px-1 text-[11px] font-semibold uppercase text-slate-600">client</span>
-                      <span>{voice(step.replace(OWNER_STEP, "")).replace(/^./, (ch) => ch.toUpperCase())}</span>
-                    </li>
-                  ))}
                 </ul>
+                {f.theirs.length > 0 && (
+                  <p className="mt-1.5 text-[12px] text-slate-600">{`The client's side of this goal (${f.theirs.length === 1 ? "1 step" : `${f.theirs.length} steps`}) is in Part 2.`}</p>
+                )}
                 {f.evidence.length > 0 && <EvidenceList items={f.evidence} locate={locate} />}
               </div>
             ))}
@@ -811,6 +828,57 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
           </Section>
         )}
 
+        {partHeading("Part 2", "For the strategist to recommend to the client", "Things only the practice can do, decide or agree to. Nothing here is a fault for our team to fix: raise each one with the client as a recommendation.")}
+        {clientCount === 0 && <p className="text-[13px] text-slate-700">Nothing to raise with the client on this run.</p>}
+
+        {clientPlan.length > 0 && (
+          <Section n={num()} title="Recommendations from the action plan" intro="What the audit's action plan says the practice itself would have to do, in the plan's order, with the reason to give them.">
+            {clientPlan.map((f) => (
+              <div key={f.rank} className="rounded-xl border border-slate-200 px-4 py-3" style={{ boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
+                <p className="text-sm font-semibold text-slate-900" style={{ breakAfter: "avoid" }}>
+                  {f.rank}. {voice(f.fix)}
+                </p>
+                {f.whyItMatters && (
+                  <p className="mt-1 text-[12px] leading-snug text-slate-600">
+                    <span className="font-semibold text-slate-700">Why it matters:</span> {f.whyItMatters}
+                  </p>
+                )}
+                <ul className="mt-1.5 space-y-1.5 text-[13px] leading-snug">
+                  {f.theirs.map((step) => (
+                    <li key={step} className="flex gap-2" style={{ breakInside: "avoid" }}>
+                      <Tick />
+                      <span>{step.replace(OWNER_STEP, "").replace(/^./, (ch) => ch.toUpperCase())}</span>
+                    </li>
+                  ))}
+                </ul>
+                {f.ours.length > 0 && (
+                  <p className="mt-1.5 text-[12px] text-slate-600">{`Our side of this goal (${f.ours.length === 1 ? "1 job" : `${f.ours.length} jobs`}) is in Part 1.`}</p>
+                )}
+                {f.ours.length === 0 && f.evidence.length > 0 && <EvidenceList items={f.evidence} locate={locate} />}
+              </div>
+            ))}
+          </Section>
+        )}
+
+        {headlineIdeas.length > 0 && (
+          <Section n={num()} title="Headline changes that need the client's OK" intro="Suggested wording for the main headline of a page. It is the practice's own voice, so we change it only after they agree.">
+            {headlineIdeas.map((h) => (
+              <div key={h.url} className="rounded-xl border border-slate-200 px-4 py-3 text-[12px] leading-relaxed text-slate-600" style={{ breakInside: "avoid" }}>
+                <p className="text-sm font-semibold text-slate-900">
+                  {shortTitle(crawled.get(h.url)?.title) ?? shortUrl(h.url).replace(/^[^/]+/, "")} <span className="text-[12px] font-normal"><UrlLink url={h.url} /></span>
+                </p>
+                <p className="mt-1 flex gap-2">
+                  <Tick />
+                  <span>
+                    {`Change "${h.from}" to "${h.to}".`}
+                    {h.keep ? ` Keep underneath: "${h.keep}"` : ""}
+                  </span>
+                </p>
+              </div>
+            ))}
+          </Section>
+        )}
+
         {t && limits && (
           <Section n={num()} title="What this check covered" intro="So nobody assumes the lists above are everything.">
             <div className="rounded-xl border border-slate-200 px-4 py-3 text-[12px] leading-relaxed text-slate-600" style={{ breakInside: "avoid" }}>
@@ -871,15 +939,11 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
     );
 
     // Only the comparisons that are in the practice's favour.
-    const st = comp && vets && !vets.error && vets.listings.length ? standing(comp.you, vets.listings) : null;
-    const outOf = (count: number, total: number) => (count === total ? `all ${total} of the` : `${count} of the ${total}`);
+    // The practice among the vets Google Maps shows near it: the rating and the review count, as counted.
+    const nearby = comp && vets && !vets.error && vets.listings.length ? nearbyComparison(comp.you, vets.listings) : null;
     const reviewPoints: string[] = [];
     if (a?.google.rating != null && a.google.rating >= 4.5)
       reviewPoints.push(`Your Google rating is ${a.google.rating}★${a.google.reviewCount != null ? `, from ${a.google.reviewCount.toLocaleString("en-US")} reviews` : ""}.`);
-    if (st?.count && st.higherRatingThan != null && st.higherRatingThan * 2 >= st.count)
-      reviewPoints.push(`Your rating is higher than ${outOf(st.higherRatingThan, st.count)} vets Google Maps shows near you.`);
-    if (st?.count && st.moreReviewsThan != null && st.moreReviewsThan * 2 >= st.count)
-      reviewPoints.push(`You have more reviews than ${outOf(st.moreReviewsThan, st.count)} vets Google Maps shows near you.`);
     if (reviews.length > 0 && answeredReviews / reviews.length >= 0.5) reviewPoints.push(`You replied to ${answeredReviews} of your ${reviews.length} most recent reviews, which pet owners and Google both notice.`);
     const fresh = recentReviews(reviews, a?.checkedAt);
     if (fresh && fresh.count >= 3)
@@ -1115,6 +1179,18 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
                 ))}
               </ul>
             )}
+            {nearby && comp && (
+              <div className="space-y-1.5 rounded-2xl border border-slate-200 p-4 text-[13px] leading-relaxed" style={{ breakInside: "avoid" }}>
+                <p className="text-sm font-semibold" style={{ color: INDIGO }}>
+                  How you compare with the vets near you
+                </p>
+                {nearby.rating && <p>{nearby.rating}</p>}
+                {nearby.reviews && <p>{nearby.reviews}</p>}
+                <p className="text-[12px] text-slate-600">
+                  {`From one Google Maps search for a vet near your practice on ${dateOf(comp.ranAt)}: the ${nearby.count === 1 ? "one other practice" : `${nearby.count} other practices`} it showed. Another search, or another day, can show a different set.`}
+                </p>
+              </div>
+            )}
             {inTheirWords.length > 0 && (
               <div className="space-y-2" style={{ breakInside: "avoid" }}>
                 <p className="text-sm font-semibold text-slate-800">In your clients&apos; words</p>
@@ -1150,7 +1226,7 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
               </p>
             </div>
             <p className="text-[12px] text-slate-600">
-              {`Rating and review count as Google showed them on ${dateOf(a.checkedAt)}. ${reviews.length ? `Everything else here is from your ${reviews.length} most recent reviews, the only ones we read.` : "We couldn't read the reviews themselves this time, so only the rating and count are shown."}`}
+              {`Your rating and review count are as Google showed them on ${dateOf(a.checkedAt)}. ${reviews.length ? `The quotes and reply counts above come from your ${reviews.length === 1 ? "most recent review" : `${reviews.length} most recent reviews`}.` : "We couldn't read the reviews themselves this time, so only the rating and count are shown."}`}
             </p>
           </Section>
         )}
