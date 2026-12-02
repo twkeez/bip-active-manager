@@ -436,6 +436,38 @@ const Tick = () => <span className="mt-0.5 inline-block h-3.5 w-3.5 shrink-0 rou
 const DEV_STEP = /^(your )?web developer:\s*/i;
 const OWNER_STEP = /^you:\s*/i;
 
+/**
+ * The standard advice in every Client highlights: what a practice is likely to
+ * run into about AI, and what to do. The same words for every client.
+ */
+const SITUATIONS: { when: string; what: string; todo: string }[] = [
+  {
+    when: "Someone sends you a report saying your website isn't ready for AI",
+    what: "These usually arrive by email from a company you have never heard of, with a score and a list of errors. They are sales tools, built to find problems on any website they are pointed at. There is no official test for being ready for AI, so each company makes up its own score.",
+    todo: "Don't reply and don't pay for anything. Send it to us, and we will tell you if anything in it is worth acting on.",
+  },
+  {
+    when: "You or someone on your team asks an AI tool to review your website",
+    what: "It will come back with a confident list of problems. Some of it will be right. A good deal of it usually isn't: these tools often read an old copy of a page, miss what loads a moment later, or state a guess as a fact. Asked to find problems, they will always return some.",
+    todo: "Send it to us exactly as you received it, in Basecamp or to your strategist. We will check every item against your live website and tell you which are real, which are already taken care of, and which don't apply.",
+  },
+  {
+    when: "Someone promises to get you recommended by ChatGPT or ranked first in AI",
+    what: "Nobody can promise that. Nobody outside the AI companies controls what their tools say, and the answer changes with the wording of the question, the day and the tool. Google has said for years that no one can guarantee a ranking in its results either. What these offers sell is mostly the same groundwork we already do for you.",
+    todo: "Ask us before you sign or pay for anything. We will tell you plainly whether it adds something you don't already have.",
+  },
+  {
+    when: "You ask an AI tool about your own practice and it leaves you out or gets something wrong",
+    what: "One answer is not a ranking. Ask the same question a little differently, or tomorrow, and the answer changes; that is why we ask many questions across several tools and count the results. A wrong fact, such as old hours or an old address, usually comes from an out-of-date listing somewhere on the web.",
+    todo: "Tell us what you asked and what it said. If a fact is wrong, we will look for where it came from and correct it at the source.",
+  },
+  {
+    when: "You read that Google or AI has changed everything again",
+    what: "It will keep happening, and most of the headlines are louder than the change. The groundwork stays the same: a clear website, accurate details everywhere, and steady, genuine reviews.",
+    todo: "Nothing. If a change means something should be done differently for your practice, you will hear it from us.",
+  },
+];
+
 export default function AuditReport({ audit, previous, audience }: { audit: WebsiteAuditRow; previous: PreviousRun | null; audience?: Audience }) {
   const mode: Audience = audience ?? (audit.client_id != null ? "client" : "prospect");
   // The team worklist is ours too, so it speaks as Beyond Indigo. Only the client's own copy leaves the developer detail out.
@@ -948,6 +980,48 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
           <p className="mt-5 text-xs text-white/70">Prepared by Beyond Indigo Pets · beyondindigopets.com</p>
         </header>
 
+        <Section
+          keepFirst
+          n={num()}
+          title="How Beyond Indigo is preparing you for AI search"
+          intro="How pet owners find a vet is changing quickly, and nobody, Google included, has finished writing the rules. Keeping up with that is our job, not yours."
+        >
+          <div className="rounded-2xl p-5 text-white" style={{ background: GRADIENT, breakInside: "avoid" }}>
+            <p className="text-xs font-semibold uppercase tracking-wide text-white/75">We are on top of this</p>
+            <p className="mt-1 text-[15px] leading-snug">
+              Our team follows what Google and the AI companies announce as it happens, works out what it means for a veterinary practice, and changes what we do for you to match. When it changes
+              again next week, and it will, we will be on top of that too.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 p-4" style={{ breakInside: "avoid" }}>
+            <p className="text-sm font-semibold" style={{ color: INDIGO }}>
+              What we are doing for you
+            </p>
+            <ul className="mt-2 space-y-2 text-[13px] leading-snug">
+              {preparing.map((line) => (
+                <li key={line} className="flex gap-2">
+                  <span className="font-semibold" style={{ color: "#047857" }}>✓</span>
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Section>
+
+        <Section n={num()} title="What to do when AI comes up" intro="A few things are likely to land in your inbox or come up in conversation. Here is what each one is, and what to do.">
+          {SITUATIONS.map((item) => (
+            <div key={item.when} className="rounded-2xl border border-slate-200 p-4 text-[13px] leading-relaxed" style={{ breakInside: "avoid" }}>
+              <p className="text-sm font-semibold" style={{ color: INDIGO }}>
+                {item.when}
+              </p>
+              <p className="mt-1">{item.what}</p>
+              <p className="mt-1">
+                <span className="font-medium text-slate-800">What to do.</span> {item.todo}
+              </p>
+            </div>
+          ))}
+        </Section>
+
         {(working.some((p) => !BEHIND_THE_SCENES.has(p.key)) || strengths.length > 0) && (
           <Section n={num()} title="What's working for you" intro="The parts of your online presence that are doing their job today.">
             <ul className="space-y-2 rounded-2xl border border-slate-200 p-4 text-[13px] leading-snug [&>li]:break-inside-avoid" style={{ boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
@@ -1111,47 +1185,6 @@ export default function AuditReport({ audit, previous, audience }: { audit: Webs
             )}
           </Section>
         )}
-
-        <Section
-          keepFirst
-          n={num()}
-          title="How Beyond Indigo is preparing you for AI search"
-          intro="How pet owners find a vet is changing quickly, and nobody, Google included, has finished writing the rules. This is what we are doing about it for you."
-        >
-          <div className="rounded-2xl border border-slate-200 p-4" style={{ breakInside: "avoid" }}>
-            <p className="text-sm font-semibold" style={{ color: INDIGO }}>
-              What we are doing
-            </p>
-            <ul className="mt-2 space-y-2 text-[13px] leading-snug">
-              {preparing.map((line) => (
-                <li key={line} className="flex gap-2">
-                  <span className="font-semibold" style={{ color: "#047857" }}>✓</span>
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="space-y-2 rounded-2xl border border-slate-200 p-4 text-[13px] leading-relaxed" style={{ breakInside: "avoid" }}>
-            <p className="text-sm font-semibold" style={{ color: INDIGO }}>
-              If an AI tool tells you something is wrong with your website
-            </p>
-            <p>
-              It is easy to paste a website into a chatbot and get back a confident list of problems. Some of it will be right. A good deal of it usually isn&apos;t: these tools often read an old
-              copy of a page, miss what loads a moment later, or state a guess as a fact. Asked to find problems, they will always return some.
-            </p>
-            <p>
-              <span className="font-medium text-slate-800">Send it to us, exactly as you received it.</span> Post it in Basecamp or forward it to your strategist. We will check every item against
-              your live website and tell you which are real, which are already taken care of, and which don&apos;t apply.
-            </p>
-          </div>
-          <div className="space-y-2 rounded-2xl bg-slate-50 p-4 text-[13px] leading-relaxed" style={{ breakInside: "avoid" }}>
-            <p className="text-sm font-semibold text-slate-800">What nobody can promise</p>
-            <p>
-              Nobody can guarantee you a place in an AI answer, and anyone who says they can is guessing. The answers change with the wording of the question, the day and the tool. What we promise is
-              attention and action: we watch what is changing, we keep your website in the shape these tools look for, and we tell you plainly what we find.
-            </p>
-          </div>
-        </Section>
 
         <p className="border-t border-slate-200 pt-3 text-center text-[12px] text-slate-600">
           {`Beyond Indigo Pets · ${runDate}. This is a summary of what's working. Your strategist has the full audit behind it and is glad to walk you through it.`}
