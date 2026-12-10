@@ -31,6 +31,8 @@ export type ReviewPace = {
   last90: { newReviews: number; ratingThen: number | null; since: string } | null;
   /** Date of the first reading that showed the latest rise in the count. */
   lastIncreaseAt: string | null;
+  /** Days since the latest new review (or since checks began, if none seen). */
+  quietDays: number | null;
 };
 
 export const GAP_DAYS = 3;
@@ -55,7 +57,7 @@ export function computeReviewPace(readings: CountReading[], now: Date = new Date
   const current = sorted.at(-1) ?? null;
   const nowMs = now.getTime();
   if (!current) {
-    return { current: null, historyStart: null, ageHours: null, months: [], last90: null, lastIncreaseAt: null };
+    return { current: null, historyStart: null, ageHours: null, months: [], last90: null, lastIncreaseAt: null, quietDays: null };
   }
 
   const months: MonthPace[] = [];
@@ -96,10 +98,40 @@ export function computeReviewPace(readings: CountReading[], now: Date = new Date
     months,
     last90,
     lastIncreaseAt,
+    quietDays: Math.max(0, Math.floor((nowMs - Date.parse(lastIncreaseAt ?? sorted[0].at)) / DAY)),
   };
 }
 
 /** Google's own "write a review" page for a listing. */
 export function reviewLinkForPlace(placeId: string): string {
   return `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId.trim())}`;
+}
+
+export type RatingMath = {
+  /** The next shown rating up, e.g. 4.7 → 4.8; null at 5.0. */
+  nextTarget: number | null;
+  /** About how many five-star reviews reach it. */
+  fiveStarsNeeded: number | null;
+  /** The average after one one-star review. */
+  afterOneStar: number;
+  /** About how many one-star reviews drop the shown rating by a tenth; null at 1.0. */
+  oneStarsToDrop: number | null;
+};
+
+/**
+ * What moves the rating. Google shows the average rounded to one decimal, so
+ * the true average is unknown within ±0.05; this treats the shown figure as
+ * the average and is labelled "about" where shown.
+ */
+export function ratingMath(rating: number, count: number): RatingMath {
+  const afterOneStar = Math.round(((rating * count + 1) / (count + 1)) * 100) / 100;
+  // Shown a tenth lower once the average falls below rating - 0.05.
+  const floor = rating - 0.05;
+  const oneStarsToDrop = count > 0 && floor > 1 ? Math.floor((count * (rating - floor)) / (floor - 1)) + 1 : null;
+  if (count <= 0 || rating >= 4.95) return { nextTarget: null, fiveStarsNeeded: null, afterOneStar, oneStarsToDrop };
+  const nextTarget = Math.round((Math.round(rating * 10) + 1)) / 10;
+  // Shown as nextTarget once the average reaches nextTarget - 0.05.
+  const threshold = nextTarget - 0.05;
+  const needed = Math.max(1, Math.ceil((threshold * count - rating * count) / (5 - threshold)));
+  return { nextTarget, fiveStarsNeeded: needed, afterOneStar, oneStarsToDrop };
 }

@@ -1,0 +1,152 @@
+/* Review Pulse: the look of the approved mock-up (Dec 10, 2026), inside BIP
+   Control. Beyond Indigo Pets brand: navy #264F91, blue #006BB5, the
+   blue-to-magenta rule, Arial. Follows BIP Control's data-theme for dark. */
+
+.rp {
+  --bg: #ffffff;
+  --ink: #1f2633;
+  --mute: #5c6677;
+  --rule: #d9e0ec;
+  --soft: #eef2f8;
+  --navy: #264f91;
+  --blue: #006bb5;
+  --mag: #b5177e;
+  --band: #264f91;
+  --card: #ffffff;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.55 Arial, Helvetica, sans-serif;
+  min-height: 100%;
+  overflow-x: clip;
+}
+:global([data-theme="dark"]) .rp {
+  --bg: #0c1220;
+  --ink: #e7ecf5;
+  --mute: #9aa6ba;
+  --rule: #25324a;
+  --soft: #152038;
+  --navy: #8db4f0;
+  --blue: #5db2ee;
+  --mag: #f07ac0;
+  --band: #14254a;
+  --card: #0f1a30;
+}
+.rp * { box-sizing: border-box; min-width: 0; }
+
+.band { padding: clamp(22px, 3.2vw, 44px) clamp(16px, 4vw, 48px); }
+.in { max-width: 1240px; margin: 0 auto; }
+.rule { height: 6px; background: linear-gradient(90deg, #006bb5, #b5177e); }
+
+.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+.headerBand { padding-block: 14px; }
+.mark { font-weight: 700; font-size: 20px; color: var(--navy); letter-spacing: -0.01em; line-height: 1.25; }
+.mark b { color: var(--mag); }
+.mark small { display: block; font-weight: 400; font-size: 13px; color: var(--blue); }
+.tool { font-size: 13px; color: var(--mute); font-weight: 400; margin-left: 8px; }
+
+.picker { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--mute); }
+.picker select {
+  font: inherit; font-size: 15px; min-height: 40px; padding: 0 12px; border-radius: 20px;
+  border: 1px solid var(--rule); background: var(--card); color: var(--ink); max-width: 320px;
+}
+.pill {
+  display: inline-flex; align-items: center; font: inherit; font-size: 14px; min-height: 40px; padding: 0 14px;
+  border-radius: 20px; border: 1px solid var(--rule); background: var(--card); color: var(--ink); cursor: pointer; text-decoration: none;
+}
+.pill:hover { border-color: var(--navy); }
+
+.hero { background: var(--band); color: #fff; }
+.hgrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: clamp(20px, 4vw, 56px); align-items: stretch; }
+.hero h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 6px; text-wrap: balance; }
+.loc { color: #c9d8f2; margin: 0 0 18px; }
+.find { font-size: 18px; max-width: 60ch; margin: 0 0 22px; color: #eef3fb; }
+.big { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 32px; }
+.score { font-size: clamp(64px, 8vw, 92px); font-weight: 700; line-height: 0.9; letter-spacing: -0.03em; }
+.stars { font-size: 22px; letter-spacing: 2px; color: #ffd66b; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: 1px; background: rgba(255, 255, 255, 0.18); margin-top: 26px; border-radius: 10px; overflow: hidden; }
+.kpis div { background: var(--band); padding: 12px 14px; }
+.kpis b { display: block; font-size: 26px; line-height: 1.1; white-space: nowrap; }
+.kpis span { font-size: 13px; color: #c9d8f2; }
+
+.qr { background: #fff; color: #1f2633; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+.qr h2 { font-size: 17px; margin: 0; color: #264f91; }
+.qrbox { width: 190px; }
+.qrbox svg { width: 100%; height: auto; display: block; }
+.url { font-size: 13px; overflow-wrap: anywhere; color: #006bb5; }
+.qrButtons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.qrButtons button { font: inherit; font-size: 14px; min-height: 38px; padding: 0 12px; border-radius: 19px; border: 1px solid #264f91; cursor: pointer; background: #fff; color: #264f91; }
+.qrButtons button:first-child { background: #264f91; color: #fff; }
+.qr small { font-size: 13px; color: #5c6677; }
+.status { font-size: 13px; color: #5c6677; min-height: 1.2em; }
+.noQr { font-size: 14px; color: #5c6677; padding: 30px 8px; }
+
+.sec { font-size: clamp(22px, 2.4vw, 28px); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 6px; color: var(--navy); text-wrap: balance; }
+.lede { color: var(--mute); margin: 0 0 22px; max-width: 70ch; }
+.two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 44px); }
+
+.chart { position: relative; height: 240px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid var(--rule); padding-top: 22px; }
+.col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.col i { display: block; width: 100%; max-width: 44px; background: var(--navy); border-radius: 4px 4px 0 0; }
+.col.partial i { background: var(--blue); opacity: 0.6; }
+.col em { font-style: normal; font-size: 13px; color: var(--mute); margin-bottom: 3px; }
+.col .gap { width: 100%; max-width: 44px; height: 4px; border: 1px dashed var(--rule); border-radius: 2px; }
+.mlab { display: flex; gap: 6px; font-size: 13px; color: var(--mute); margin-top: 6px; }
+.mlab span { flex: 1; text-align: center; }
+.avgLine { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--mag); pointer-events: none; }
+.avgLine span { position: absolute; right: 0; top: -24px; font-size: 13px; color: var(--mag); background: var(--bg); padding: 0 4px; white-space: nowrap; }
+.foot { font-size: 13px; color: var(--mute); margin-top: 12px; max-width: 75ch; }
+
+.note { background: var(--soft); border-radius: 12px; padding: 18px 20px; }
+.note h3 { margin: 0 0 8px; font-size: 17px; color: var(--navy); }
+.note p { margin: 0 0 10px; }
+.note p:last-child { margin: 0; }
+.note .figure { font-size: 28px; font-weight: 700; color: var(--navy); }
+
+.warn { background: #fff4e0; color: #7a4a00; border: 1px solid #f1c27a; border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; font-size: 15px; }
+:global([data-theme="dark"]) .warn { background: #3a2a0c; color: #ffd79a; border-color: #6b4c14; }
+
+.soon { color: var(--mute); font-size: 15px; }
+.soon b { color: var(--ink); }
+
+/* All-clients table */
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); gap: 1px; background: rgba(255, 255, 255, 0.18); border-radius: 10px; overflow: hidden; margin-top: 22px; }
+.summary div { background: var(--band); padding: 14px 16px; }
+.summary b { display: block; font-size: 30px; line-height: 1.1; white-space: nowrap; }
+.summary span { font-size: 13px; color: #c9d8f2; }
+.scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table th { text-align: right; font-size: 13px; color: var(--mute); font-weight: 400; padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.table td { text-align: right; padding: 11px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.table th:first-child, .table td:first-child { text-align: left; white-space: normal; }
+.table td:first-child a { color: var(--navy); font-weight: 700; text-decoration: none; }
+.table td:first-child a:hover { text-decoration: underline; }
+.table td:first-child small { display: block; color: var(--mute); font-size: 13px; font-weight: 400; }
+.flag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--soft); color: var(--mag); white-space: nowrap; }
+.up { color: var(--blue); }
+.down { color: var(--mag); }
+
+.footer { border-top: 1px solid var(--rule); color: var(--mute); font-size: 14px; }
+
+@media (max-width: 900px) {
+  .hgrid, .two { grid-template-columns: minmax(0, 1fr); }
+  .qr { max-width: 340px; }
+}
+@media (max-width: 640px) {
+  .col em, .mlab { font-size: 11px; }
+  .table { font-size: 14px; }
+  .table th, .table td { padding: 8px 5px; }
+  .hideS { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .col i { transition: height 0.4s; }
+}
+
+/* BIP Control's base styles set heading fonts and colours and capitalise
+   table headings directly; restate the Review Pulse look over them. */
+.rp h1, .rp h2, .rp h3 { font-family: inherit; color: inherit; font-weight: 700; }
+.hero h1 { color: #fff; }
+.table { background: transparent; color: var(--ink); }
+.table thead { font-size: inherit; font-weight: 400; letter-spacing: 0; text-transform: none; color: inherit; }
+.table tbody tr:hover { background: var(--soft); }
+.table td:first-child { min-width: 13em; }
+.kpis span, .summary span { display: block; line-height: 1.35; }

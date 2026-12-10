@@ -7,7 +7,7 @@ import type { Guide } from "@/lib/guide/types";
 // and anything that would otherwise surprise you.
 
 export const GUIDE: Guide = {
-  updated: "December 2, 2026",
+  updated: "December 10, 2026",
   intro: [
     "BIP Control is Beyond Indigo's home base for running client work: who our clients are, what they bought, what they're waiting on, how their marketing is performing and what we need to do next.",
     "This guide walks through the sidebar from top to bottom, in its six sections: Home, Clients, Reporting, Onboarding, Playbook and Admin. Each tool says what it's for, what you can do there, and anything good to know before you rely on it.",
@@ -96,7 +96,7 @@ export const GUIDE: Guide = {
     },
     {
       title: "Clients",
-      intro: "The client directory and each client's page.",
+      intro: "The client directory, each client's page, and Review Pulse.",
       items: [
         {
           href: "/dashboard/clients",
@@ -111,6 +111,23 @@ export const GUIDE: Guide = {
           notes: [
             "New clients come in through Onboarding.",
             "Onboarding research on a client's page is a dated snapshot and doesn't refresh on its own.",
+          ],
+        },
+        {
+          href: "/review-pulse",
+          label: "Review Pulse",
+          adminOnly: true,
+          purpose:
+            "Google reviews for every reputation (ORM) client: rating, review count, how many new reviews come in each month, and a review link and QR code to hand the practice.",
+          youCan: [
+            "See every ORM client on one page, with the ones that need a look first: no new review in 30 days, a failing nightly check, or no Google Place ID",
+            "Open a practice for its review pace by month, what it would take to raise the shown rating, and what one bad review would do",
+            "Copy the practice's Google review link, or download its QR code as a PNG or as an SVG for printing",
+          ],
+          notes: [
+            "Figures come from the nightly Business Profile check of ORM clients, so Review Pulse costs nothing extra to run. They are net: a review Google removes lowers that month's count.",
+            "Months without a nightly check near both ends are left blank rather than shown as zero. Checks run without gaps from mid-September 2026.",
+            "Bad-review alerts, printable QR cards and table tents, nearby competitors and review themes are on the way.",
           ],
         },
       ],

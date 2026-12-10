@@ -14,6 +14,7 @@ import {
   ScanSearch,
   Settings,
   ShieldCheck,
+  Star,
   type LucideIcon,
 } from "lucide-react";
 
@@ -62,7 +63,10 @@ export const NAV_SECTIONS: NavSection[] = [
     key: "clients",
     label: "Clients",
     icon: Building2,
-    items: [{ label: "Clients", href: "/dashboard/clients", icon: Building2 }],
+    items: [
+      { label: "Clients", href: "/dashboard/clients", icon: Building2 },
+      { label: "Review Pulse", href: "/review-pulse", icon: Star, adminOnly: true },
+    ],
   },
   {
     key: "reporting",
