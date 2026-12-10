@@ -17,8 +17,10 @@ import {
   Loader2,
   RefreshCw,
   ScanSearch,
+  Star,
   X,
 } from "lucide-react";
+import { isReputationClient } from "@/lib/gbp/reputation-only";
 import { getClientLifecycleStatus } from "@/lib/clients/client-status";
 import {
   CLIENT_LIST_PATH,
@@ -1177,6 +1179,16 @@ export default function ClientOverview({
             title="Reporting"
             sub={reportingSub}
           />
+          {isReputationClient(client.orm) && (
+            <ModuleTile
+              href={`/dashboard/clients/${client.id}?tab=reviews`}
+              icon={Star}
+              tint={T.blueTint}
+              stroke={T.blue}
+              title="Reviews"
+              sub="Rating, review pace and QR code"
+            />
+          )}
         </div>
       </div>
 

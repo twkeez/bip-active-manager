@@ -33,7 +33,7 @@ import { buildOccurrenceKeyFallback, buildSeoMetricsWithLighthouse, buildSitemap
 } from "@/components/dashboard/client-workspace/shared";
 import { FindingCard } from "@/components/dashboard/client-workspace/channel-tab";
 import ClientPlaybookView from "@/components/playbook/client-playbook-view";
-type DetailTab = |"profile" |"onboarding" |"connections" |"comms" |"reporting" |"seo_ops" |"seo" |"ads" |"sitemaps" |"social" |"actions" |"playbook";
+type DetailTab = |"profile" |"onboarding" |"connections" |"comms" |"reporting" |"reviews" |"seo_ops" |"seo" |"ads" |"sitemaps" |"social" |"actions" |"playbook";
 type FlyoutMode ="basecamp" |"technical";
 async function safeParseJson<T>(response: Response): Promise<T | null> { const text = await response.text();
 if (!text.trim()) return null;
