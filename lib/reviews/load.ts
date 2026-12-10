@@ -79,3 +79,74 @@ export async function loadPulseClients(supabase: SupabaseClient, now: Date = new
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+export type PulseAlert = {
+  id: number;
+  clientId: number;
+  kind: "bad_review" | "rating_drop";
+  rating: number | null;
+  reviewText: string | null;
+  reviewer: string | null;
+  reviewedAt: string | null;
+  ratingBefore: number | null;
+  ratingAfter: number | null;
+  suggestedReply: string | null;
+  emailedAt: string | null;
+  emailError: string | null;
+  createdAt: string;
+};
+
+type AlertDbRow = {
+  id: number;
+  client_id: number;
+  kind: "bad_review" | "rating_drop";
+  rating: number | null;
+  review_text: string | null;
+  reviewer: string | null;
+  reviewed_at: string | null;
+  rating_before: number | string | null;
+  rating_after: number | string | null;
+  suggested_reply: string | null;
+  emailed_at: string | null;
+  email_error: string | null;
+  created_at: string;
+};
+
+/** Review Pulse alerts from the last `days` days, newest first; one client or all. */
+export async function loadPulseAlerts(
+  supabase: SupabaseClient,
+  days: number,
+  clientId?: number,
+): Promise<{ ok: true; alerts: PulseAlert[] } | { ok: false; error: string }> {
+  const sinceIso = new Date(Date.now() - days * 86_400_000).toISOString();
+  try {
+    const rows = await fetchAllRows<AlertDbRow>((from, to) => {
+      let q = supabase
+        .from("review_alerts")
+        .select("id,client_id,kind,rating,review_text,reviewer,reviewed_at,rating_before,rating_after,suggested_reply,emailed_at,email_error,created_at")
+        .gte("created_at", sinceIso);
+      if (clientId != null) q = q.eq("client_id", clientId);
+      return q.order("id", { ascending: false }).range(from, to);
+    }, "review alerts");
+    return {
+      ok: true,
+      alerts: rows.map((r) => ({
+        id: r.id,
+        clientId: r.client_id,
+        kind: r.kind,
+        rating: r.rating,
+        reviewText: r.review_text,
+        reviewer: r.reviewer,
+        reviewedAt: r.reviewed_at,
+        ratingBefore: r.rating_before == null ? null : Number(r.rating_before),
+        ratingAfter: r.rating_after == null ? null : Number(r.rating_after),
+        suggestedReply: r.suggested_reply,
+        emailedAt: r.emailed_at,
+        emailError: r.email_error,
+        createdAt: r.created_at,
+      })),
+    };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}

@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { getProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
-import { loadPulseClients } from "@/lib/reviews/load";
+import { loadPulseAlerts, loadPulseClients } from "@/lib/reviews/load";
+import { AlertList } from "@/components/review-pulse/alert-list";
 import { ratingMath, type MonthPace } from "@/lib/reviews/pace";
 import { PulseFrame, fmtDate, fmtShort, signed, starsText } from "@/components/review-pulse/pulse-chrome";
 import { ClientPicker, QrActions } from "@/components/review-pulse/pulse-controls";
@@ -37,6 +38,7 @@ export default async function ReviewPulseClientPage({ params }: { params: Promis
   if (!c) notFound();
 
   const { pace } = c;
+  const alerts = await loadPulseAlerts(supabase, 90, c.id);
   const cur = pace.current;
   const picker = (
     <div className={s.top}>
@@ -200,10 +202,22 @@ export default async function ReviewPulseClientPage({ params }: { params: Promis
             )}
             <h3 style={{ marginTop: 18 }}>Coming to Review Pulse</h3>
             <p className={s.soon}>
-              <b>Alerts</b> for one- and two-star reviews, <b>printable QR cards</b> and table tents, <b>nearby competitors</b>, and{" "}
-              <b>what reviewers say</b>.
+              <b>Printable QR cards</b> and table tents, <b>nearby competitors</b>, and <b>what reviewers say</b>.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section className={s.band}>
+        <div className={s.in}>
+          <h2 className={s.sec}>Alerts, last 90 days</h2>
+          {!alerts.ok ? (
+            <p className={s.warn}>Alerts could not load: {alerts.error}</p>
+          ) : alerts.alerts.length === 0 ? (
+            <p className={s.soon}>No new one- or two-star reviews or rating drops in the last 90 days.</p>
+          ) : (
+            <AlertList alerts={alerts.alerts} />
+          )}
         </div>
       </section>
     </PulseFrame>
