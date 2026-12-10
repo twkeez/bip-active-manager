@@ -124,6 +124,7 @@ export const GUIDE: Guide = {
             "Open a practice for its review pace by month, what it would take to raise the shown rating, and what one bad review would do",
             "Copy the practice's Google review link, or download its QR code as a PNG or as an SVG for printing",
             "Print review cards (four to a letter sheet, to cut out) or a fold-in-half table tent with the practice's name and QR code",
+            "Compare a practice with the vets Google Maps shows nearby: where it places on review count and rating, and each competitor's figures",
             "See alerts for new one- and two-star reviews and rating drops, each with a suggested reply you can copy and post from the practice's Google Business Profile",
           ],
           notes: [
@@ -132,7 +133,8 @@ export const GUIDE: Guide = {
             "Alerts are checked each morning after the nightly Business Profile check and emailed to Tom. Reviews are pulled only when a practice's review count went up, about 0.3 cents a pull. The first check of a practice only sets a starting point, so older bad reviews are not alerted.",
             "Suggested replies are written by Claude: read and adjust before posting. They never confirm the reviewer is a client or mention pets, treatment or staff.",
             "Print at 100% scale, not \"fit to page\", so the cards cut out at 4¼ × 5½ inches. Scan one with a phone before printing a stack.",
-            "Nearby competitors and review themes are on the way.",
+            "Nearby competitors are checked on the 2nd of each month (about 0.2 cents a practice), or on demand with Check again. It is one Google Maps search for \"veterinarian\" from the practice's location, showing up to 8 other vets; the practice's own figures come from the nightly check.",
+            "Review themes are on the way.",
           ],
         },
       ],

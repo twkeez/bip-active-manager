@@ -142,13 +142,19 @@ export function standing(you: { rating: number | null; reviewCount: number | nul
   };
 }
 
-async function searchMaps(config: { login: string; password: string }, keyword: string, at: { latitude: number; longitude: number }) {
+/** One Google Maps search around a point, about 0.2¢. Also used by Review Pulse. */
+export async function searchMaps(
+  config: { login: string; password: string },
+  keyword: string,
+  at: { latitude: number; longitude: number },
+  feature: string = FEATURE,
+) {
   const response = await postDataForSeoLive(
     DATAFORSEO_ENDPOINTS.mapsAdvanced,
     config.login,
     config.password,
     [{ keyword, location_coordinate: `${at.latitude},${at.longitude},${ZOOM}`, language_code: "en", depth: 20 }],
-    FEATURE,
+    feature,
   );
   const items = ((extractTaskResult(response.data) as { items?: MapsItem[] } | null)?.items ?? []) as MapsItem[];
   return { ok: response.ok, error: response.error, cost: response.cost, items };

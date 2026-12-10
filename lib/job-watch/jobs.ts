@@ -32,6 +32,14 @@ export const WATCHED_JOBS: WatchedJob[] = [
     overdueAfterHours: 26,
     watchedFrom: "2026-12-11T09:45:00Z",
   },
+  // Monthly on the 2nd at 10:30 UTC: a month plus a day of slack.
+  {
+    key: "review-competitors",
+    name: "Review Pulse competitors",
+    schedule: "on the 2nd of each month",
+    overdueAfterHours: 32 * 24,
+    watchedFrom: "2027-01-02T10:30:00Z",
+  },
   // Maps rank tracker: its schedule was stopped on 2026-11-25 (Tom: "Kill the
   // maps rank tracker for now"). Its Run now button still works. To turn it
   // back on, restore its line in vercel.json ("40 12 * * *") and this entry:

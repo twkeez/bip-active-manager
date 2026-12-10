@@ -7,7 +7,8 @@ import { loadPulseAlerts, loadPulseClients } from "@/lib/reviews/load";
 import { AlertList } from "@/components/review-pulse/alert-list";
 import { ratingMath, type MonthPace } from "@/lib/reviews/pace";
 import { PulseFrame, fmtDate, fmtShort, signed, starsText } from "@/components/review-pulse/pulse-chrome";
-import { ClientPicker, QrActions } from "@/components/review-pulse/pulse-controls";
+import { CheckCompetitors, ClientPicker, QrActions } from "@/components/review-pulse/pulse-controls";
+import { loadCompetitorCheck, rankNearby } from "@/lib/reviews/competitors";
 import s from "@/components/review-pulse/review-pulse.module.css";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,8 @@ export const dynamic = "force-dynamic";
  * review pace, what moves the rating, and the review link with its QR code.
  * Built from the nightly Business Profile readings; calls no outside API.
  */
+
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 const monthName = (m: MonthPace) =>
   new Date(`${m.month}-15T12:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
@@ -39,6 +42,8 @@ export default async function ReviewPulseClientPage({ params }: { params: Promis
 
   const { pace } = c;
   const alerts = await loadPulseAlerts(supabase, 90, c.id);
+  const comp = await loadCompetitorCheck(supabase, c.id);
+  const ranked = comp.ok && comp.check && comp.check.listings.length > 0 ? rankNearby({ name: c.name, rating: c.pace.current?.rating ?? null, reviewCount: c.pace.current?.count ?? null }, comp.check.listings) : null;
   const cur = pace.current;
   const picker = (
     <div className={s.top}>
@@ -206,9 +211,75 @@ export default async function ReviewPulseClientPage({ params }: { params: Promis
             )}
             <h3 style={{ marginTop: 18 }}>Coming to Review Pulse</h3>
             <p className={s.soon}>
-              <b>Nearby competitors</b> and <b>what reviewers say</b>.
+              <b>What reviewers say</b>: the themes in this practice&apos;s reviews.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section className={s.band}>
+        <div className={s.in}>
+          <h2 className={s.sec}>
+            {ranked && ranked.reviewsPlace != null
+              ? `${ordinal(ranked.reviewsPlace)} for reviews among ${ranked.of} nearby vets`
+              : "Nearby vets on Google Maps"}
+          </h2>
+          {!comp.ok ? (
+            <p className={s.warn}>Competitors could not load: {comp.error}</p>
+          ) : !c.placeId ? (
+            <p className={s.soon}>Needs a Google Place ID to search nearby.</p>
+          ) : !comp.check ? (
+            <>
+              <p className={s.soon}>Not checked yet. The monthly check runs on the 2nd; or check now (about 0.2¢).</p>
+              <CheckCompetitors clientId={c.id} label="Check nearby vets now" />
+            </>
+          ) : !ranked ? (
+            <>
+              <p className={s.warn}>The last check ({fmtShort(comp.check.checkedAt)}) failed: {comp.check.error ?? "no vets found"}.</p>
+              <CheckCompetitors clientId={c.id} />
+            </>
+          ) : (
+            <>
+              <p className={s.lede}>
+                {`The vets Google Maps shows near ${c.name} for “veterinarian”`}
+                {ranked.ratingPlace != null && <>; on rating it places {ordinal(ranked.ratingPlace)} of {ranked.of}</>}
+                {ranked.avgReviews != null && <>. Nearby vets average {Math.round(ranked.avgReviews)} reviews</>}
+                {ranked.avgRating != null && <> and a {ranked.avgRating.toFixed(1)} rating</>}.
+              </p>
+              <div className={s.scroll}>
+                <table className={s.table}>
+                  <thead>
+                    <tr>
+                      <th>Practice</th>
+                      <th>Rating</th>
+                      <th>Reviews</th>
+                      <th>Miles away</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ranked.rows.map((r, i) => (
+                      <tr key={`${r.name}-${i}`} className={r.isYou ? s.you : undefined}>
+                        <td>
+                          {r.name}
+                          {r.isYou && <span className={s.youTag}>this practice</span>}
+                        </td>
+                        <td>{r.rating != null ? r.rating.toFixed(1) : "–"}</td>
+                        <td>{r.reviewCount != null ? r.reviewCount.toLocaleString("en-US") : "–"}</td>
+                        <td>{r.isYou ? "" : r.miles != null ? r.miles.toFixed(1) : "–"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className={s.compMeta}>
+                <span>
+                  Checked {fmtShort(comp.check.checkedAt)}
+                  {comp.check.yourPosition != null ? `; ${c.name} was #${comp.check.yourPosition} in Google's list for that search` : "; this practice wasn't in the first 20 results for that search"}. Up to 8 nearby vets are shown; this practice&apos;s figures are from tonight&apos;s check.
+                </span>
+                <CheckCompetitors clientId={c.id} />
+              </div>
+            </>
+          )}
         </div>
       </section>
 

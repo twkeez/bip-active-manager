@@ -95,3 +95,32 @@ export function CopyReply({ text }: { text: string }) {
     </button>
   );
 }
+
+/** Re-run the nearby-competitor check for one practice, then reload the page's data. */
+export function CheckCompetitors({ clientId, label = "Check again" }: { clientId: number; label?: string }) {
+  const router = useRouter();
+  const [state, setState] = useState<"idle" | "busy" | string>("idle");
+  return (
+    <span className={s.checkRow}>
+      <button
+        type="button"
+        className={s.pill}
+        disabled={state === "busy"}
+        onClick={async () => {
+          setState("busy");
+          try {
+            const res = await fetch(`/api/review-pulse/${clientId}/competitors`, { method: "POST" });
+            const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string | null };
+            setState(body.ok ? "idle" : `Check failed: ${body.error ?? `HTTP ${res.status}`}`);
+            router.refresh();
+          } catch (error) {
+            setState(`Check failed: ${error instanceof Error ? error.message : "network error"}`);
+          }
+        }}
+      >
+        {state === "busy" ? "Checking Google Maps…" : label}
+      </button>
+      {state !== "idle" && state !== "busy" && <span className={s.checkError}>{state}</span>}
+    </span>
+  );
+}
