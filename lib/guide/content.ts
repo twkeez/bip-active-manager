@@ -123,6 +123,7 @@ export const GUIDE: Guide = {
             "See every ORM client on one page, with the ones that need a look first: no new review in 30 days, a failing nightly check, or no Google Place ID",
             "Open a practice for its review pace by month, what it would take to raise the shown rating, and what one bad review would do",
             "Copy the practice's Google review link, or download its QR code as a PNG or as an SVG for printing",
+            "Print review cards (four to a letter sheet, to cut out) or a fold-in-half table tent with the practice's name and QR code",
             "See alerts for new one- and two-star reviews and rating drops, each with a suggested reply you can copy and post from the practice's Google Business Profile",
           ],
           notes: [
@@ -130,7 +131,8 @@ export const GUIDE: Guide = {
             "Months without a nightly check near both ends are left blank rather than shown as zero. Checks run without gaps from mid-September 2026.",
             "Alerts are checked each morning after the nightly Business Profile check and emailed to Tom. Reviews are pulled only when a practice's review count went up, about 0.3 cents a pull. The first check of a practice only sets a starting point, so older bad reviews are not alerted.",
             "Suggested replies are written by Claude: read and adjust before posting. They never confirm the reviewer is a client or mention pets, treatment or staff.",
-            "Printable QR cards and table tents, nearby competitors and review themes are on the way.",
+            "Print at 100% scale, not \"fit to page\", so the cards cut out at 4¼ × 5½ inches. Scan one with a phone before printing a stack.",
+            "Nearby competitors and review themes are on the way.",
           ],
         },
       ],

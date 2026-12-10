@@ -73,6 +73,8 @@
 .qrbox { width: 190px; }
 .qrbox svg { width: 100%; height: auto; display: block; }
 .url { font-size: 13px; overflow-wrap: anywhere; color: #006bb5; }
+.printLinks { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 14px; font-weight: 700; }
+.printLinks a { color: #b5177e; text-decoration: underline; text-underline-offset: 3px; }
 .qrButtons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .qrButtons button { font: inherit; font-size: 14px; min-height: 38px; padding: 0 12px; border-radius: 19px; border: 1px solid #264f91; cursor: pointer; background: #fff; color: #264f91; }
 .qrButtons button:first-child { background: #264f91; color: #fff; }

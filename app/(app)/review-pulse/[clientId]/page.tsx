@@ -129,7 +129,11 @@ export default async function ReviewPulseClientPage({ params }: { params: Promis
                 <div className={s.qrbox} dangerouslySetInnerHTML={{ __html: qrSvg }} />
                 <div className={s.url}>{c.reviewLink}</div>
                 <QrActions link={c.reviewLink} svg={qrSvg} name={c.name} />
-                <small>Print it on check-out cards, invoices and the front desk. Test it on a phone first.</small>
+                <div className={s.printLinks}>
+                  <Link href={`/review-pulse-print/${c.id}?layout=cards`}>Print review cards</Link>
+                  <Link href={`/review-pulse-print/${c.id}?layout=tent`}>Print a table tent</Link>
+                </div>
+                <small>Ready-to-print cards and table tents with the practice&apos;s name. Test the code on a phone first.</small>
               </>
             ) : (
               <p className={s.noQr}>No Google Place ID on this client, so there&apos;s no review link yet. Add it on the client&apos;s Connections tab.</p>
@@ -202,7 +206,7 @@ export default async function ReviewPulseClientPage({ params }: { params: Promis
             )}
             <h3 style={{ marginTop: 18 }}>Coming to Review Pulse</h3>
             <p className={s.soon}>
-              <b>Printable QR cards</b> and table tents, <b>nearby competitors</b>, and <b>what reviewers say</b>.
+              <b>Nearby competitors</b> and <b>what reviewers say</b>.
             </p>
           </div>
         </div>
