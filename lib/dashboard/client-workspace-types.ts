@@ -32,6 +32,7 @@ export type ClientDetailTab =
   | "connections"
   | "comms"
   | "reporting"
+  | "reviews"
   | "seo_ops"
   | "seo"
   | "ads"
@@ -48,6 +49,7 @@ export const CLIENT_DETAIL_TABS = new Set<string>([
   "connections",
   "comms",
   "reporting",
+  "reviews",
   "seo_ops",
   "seo",
   "ads",

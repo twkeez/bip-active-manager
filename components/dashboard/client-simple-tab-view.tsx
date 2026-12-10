@@ -27,6 +27,8 @@ import ClientProfileView from "@/components/dashboard/client-profile-view";
 import ClientResearchView from "@/components/dashboard/client-research-view";
 import type { StrategistContact } from "@/lib/team/strategist-roster";
 import { openableBasecampUrl, previewText } from "@/lib/basecamp/display";
+import { isReputationClient } from "@/lib/gbp/reputation-only";
+import ReviewsTab from "@/components/dashboard/client-workspace/reviews-tab";
 
 // Tabs handled by this clean shell (data-heavy tabs stay in legacy system)
 const SIMPLE_TABS = new Set<ClientDetailTab>([
@@ -37,6 +39,7 @@ const SIMPLE_TABS = new Set<ClientDetailTab>([
   "connections",
   "comms",
   "playbook",
+  "reviews",
 ]);
 
 const ALL_TABS: Array<{ id: ClientDetailTab; label: string }> = [
@@ -46,6 +49,7 @@ const ALL_TABS: Array<{ id: ClientDetailTab; label: string }> = [
   { id: "research", label: "Research" },
   { id: "playbook", label: "Playbook" },
   { id: "connections", label: "Connections" },
+  { id: "reviews", label: "Reviews" },
 ];
 
 function formatRelative(value: string | null | undefined) {
@@ -679,6 +683,12 @@ export default function ClientSimpleTabView({
         return <CommsTab data={data} />;
       case "playbook":
         return <ClientPlaybookView client={client} />;
+      case "reviews":
+        return isReputationClient(client.orm) ? (
+          <ReviewsTab clientId={client.id} />
+        ) : (
+          <p className="text-sm text-bip-muted">Reviews are tracked for reputation (ORM) clients only.</p>
+        );
       default:
         return null;
     }
@@ -723,7 +733,7 @@ export default function ClientSimpleTabView({
         >
           Overview
         </Link>
-        {ALL_TABS.map((tab) => (
+        {ALL_TABS.filter((tab) => tab.id !== "reviews" || isReputationClient(client.orm)).map((tab) => (
           <Link
             key={tab.id}
             href={`/dashboard/clients/${clientId}?tab=${tab.id}`}
@@ -739,7 +749,7 @@ export default function ClientSimpleTabView({
       </nav>
 
       {/* Tab content */}
-      <div className="max-w-2xl">
+      <div className={activeTab === "reviews" ? "max-w-5xl" : "max-w-2xl"}>
         {content}
       </div>
     </main>
