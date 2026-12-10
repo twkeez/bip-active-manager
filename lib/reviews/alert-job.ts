@@ -194,7 +194,10 @@ export async function runReviewAlerts(admin: SupabaseClient, options: AlertJobOp
       }
       try {
         const stored = await storeReviews(admin, p.client.id, got.reviews, dryRun, now);
-        const bad = badReviewsToAlert(got.reviews, stored.existing, p.baseline, now);
+        // Not "already stored": the monthly themes job stores reviews too, and a
+        // bad review it stored first must still alert. Each alert is made once
+        // anyway (dedupe_key), and only reviews from the last 14 days count.
+        const bad = badReviewsToAlert(got.reviews, new Set(), p.baseline, now);
         summary.pulled += 1;
         summary.newReviews += got.reviews.filter((r) => !stored.existing.has(r.reviewId)).length;
         for (const r of bad) {
