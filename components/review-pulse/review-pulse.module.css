@@ -175,3 +175,13 @@
 .youTag { font-size: 12px; font-weight: 700; color: #fff; background: var(--navy); border-radius: 8px; padding: 1px 7px; margin-left: 6px; }
 :global([data-theme="dark"]) .youTag { color: #0c1220; }
 .compMeta { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0 0; font-size: 14px; color: var(--mute); }
+
+/* Review themes */
+.themeCols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px 32px; margin: 8px 0 18px; }
+.themeHead { font-size: 17px; margin: 0 0 8px; }
+.themes { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.themes li { border-left: 3px solid var(--rule); padding: 2px 0 2px 12px; }
+.themes p { margin: 3px 0 0; }
+.themes q { display: block; margin-top: 4px; color: var(--mute); font-style: italic; }
+.mentions { margin-left: 8px; font-size: 13px; color: var(--mute); }
+.actions { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; }

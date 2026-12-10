@@ -98,6 +98,15 @@ export function CopyReply({ text }: { text: string }) {
 
 /** Re-run the nearby-competitor check for one practice, then reload the page's data. */
 export function CheckCompetitors({ clientId, label = "Check again" }: { clientId: number; label?: string }) {
+  return <RunCheck url={`/api/review-pulse/${clientId}/competitors`} label={label} busyLabel="Checking Google Maps…" />;
+}
+
+/** Refresh what reviewers say: pull the newest reviews and summarise again (a minute or two). */
+export function RefreshThemes({ clientId, label = "Refresh" }: { clientId: number; label?: string }) {
+  return <RunCheck url={`/api/review-pulse/${clientId}/themes`} label={label} busyLabel="Reading reviews, about two minutes…" />;
+}
+
+function RunCheck({ url, label, busyLabel }: { url: string; label: string; busyLabel: string }) {
   const router = useRouter();
   const [state, setState] = useState<"idle" | "busy" | string>("idle");
   return (
@@ -109,7 +118,7 @@ export function CheckCompetitors({ clientId, label = "Check again" }: { clientId
         onClick={async () => {
           setState("busy");
           try {
-            const res = await fetch(`/api/review-pulse/${clientId}/competitors`, { method: "POST" });
+            const res = await fetch(url, { method: "POST" });
             const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string | null };
             setState(body.ok ? "idle" : `Check failed: ${body.error ?? `HTTP ${res.status}`}`);
             router.refresh();
@@ -118,7 +127,7 @@ export function CheckCompetitors({ clientId, label = "Check again" }: { clientId
           }
         }}
       >
-        {state === "busy" ? "Checking Google Maps…" : label}
+        {state === "busy" ? busyLabel : label}
       </button>
       {state !== "idle" && state !== "busy" && <span className={s.checkError}>{state}</span>}
     </span>

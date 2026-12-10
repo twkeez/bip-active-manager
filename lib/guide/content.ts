@@ -125,6 +125,7 @@ export const GUIDE: Guide = {
             "Copy the practice's Google review link, or download its QR code as a PNG or as an SVG for printing",
             "Print review cards (four to a letter sheet, to cut out) or a fold-in-half table tent with the practice's name and QR code",
             "Compare a practice with the vets Google Maps shows nearby: where it places on review count and rating, and each competitor's figures",
+            "Read what reviewers say: the themes they praise, the concerns they raise, and a few things worth acting on, with short quotes",
             "See alerts for new one- and two-star reviews and rating drops, each with a suggested reply you can copy and post from the practice's Google Business Profile",
           ],
           notes: [
@@ -134,7 +135,7 @@ export const GUIDE: Guide = {
             "Suggested replies are written by Claude: read and adjust before posting. They never confirm the reviewer is a client or mention pets, treatment or staff.",
             "Print at 100% scale, not \"fit to page\", so the cards cut out at 4¼ × 5½ inches. Scan one with a phone before printing a stack.",
             "Nearby competitors are checked on the 2nd of each month (about 0.2 cents a practice), or on demand with Check again. It is one Google Maps search for \"veterinarian\" from the practice's location, showing up to 8 other vets; the practice's own figures come from the nightly check.",
-            "Review themes are on the way.",
+            "Review themes are made on the 3rd of each month, or with Refresh (about 7 cents a practice, a minute or two): the newest 100 Google reviews are pulled, then Claude summarises the last 12 months of review text, up to 150 reviews. Quotes are checked word for word against the reviews; counts are approximate. Practices with fewer than 5 reviews with text in a year are not summarised.",
           ],
         },
       ],

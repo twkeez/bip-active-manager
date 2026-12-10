@@ -7,7 +7,8 @@ import { loadPulseAlerts, loadPulseClients } from "@/lib/reviews/load";
 import { AlertList } from "@/components/review-pulse/alert-list";
 import { ratingMath, type MonthPace } from "@/lib/reviews/pace";
 import { PulseFrame, fmtDate, fmtShort, signed, starsText } from "@/components/review-pulse/pulse-chrome";
-import { CheckCompetitors, ClientPicker, QrActions } from "@/components/review-pulse/pulse-controls";
+import { CheckCompetitors, ClientPicker, QrActions, RefreshThemes } from "@/components/review-pulse/pulse-controls";
+import { loadThemes, type Theme } from "@/lib/reviews/themes";
 import { loadCompetitorCheck, rankNearby } from "@/lib/reviews/competitors";
 import s from "@/components/review-pulse/review-pulse.module.css";
 
@@ -43,6 +44,9 @@ export default async function ReviewPulseClientPage({ params }: { params: Promis
   const { pace } = c;
   const alerts = await loadPulseAlerts(supabase, 90, c.id);
   const comp = await loadCompetitorCheck(supabase, c.id);
+  const themes = await loadThemes(supabase, c.id);
+  const shown = themes.ok ? themes.lastGood : null;
+  const latestFailed = themes.ok && themes.latest && !themes.latest.themes ? themes.latest : null;
   const ranked = comp.ok && comp.check && comp.check.listings.length > 0 ? rankNearby({ name: c.name, rating: c.pace.current?.rating ?? null, reviewCount: c.pace.current?.count ?? null }, comp.check.listings) : null;
   const cur = pace.current;
   const picker = (
@@ -209,10 +213,6 @@ export default async function ReviewPulseClientPage({ params }: { params: Promis
             ) : (
               <p>Appears once Google returns a rating for this listing.</p>
             )}
-            <h3 style={{ marginTop: 18 }}>Coming to Review Pulse</h3>
-            <p className={s.soon}>
-              <b>What reviewers say</b>: the themes in this practice&apos;s reviews.
-            </p>
           </div>
         </div>
       </section>
@@ -285,6 +285,49 @@ export default async function ReviewPulseClientPage({ params }: { params: Promis
 
       <section className={s.band}>
         <div className={s.in}>
+          <h2 className={s.sec}>What reviewers say</h2>
+          {!themes.ok ? (
+            <p className={s.warn}>Review themes could not load: {themes.error}</p>
+          ) : !c.placeId ? (
+            <p className={s.soon}>Needs a Google Place ID to read reviews.</p>
+          ) : !shown ? (
+            <>
+              <p className={s.soon}>
+                {latestFailed ? `Not summarised: ${latestFailed.error}` : "Not summarised yet. It runs on the 3rd of each month, or now (about 7¢, a minute or two)."}
+              </p>
+              <RefreshThemes clientId={c.id} label="Summarise reviews now" />
+            </>
+          ) : (
+            <>
+              <p className={s.lede}>{shown.themes!.summary}</p>
+              <div className={s.themeCols}>
+                <ThemeList title="What they praise" items={shown.themes!.praised} empty="No clear themes." />
+                <ThemeList title="Concerns raised" items={shown.themes!.concerns} empty="No recurring concerns." />
+              </div>
+              {shown.themes!.actions.length > 0 && (
+                <div className={s.note}>
+                  <h3>Worth acting on</h3>
+                  <ul className={s.actions}>
+                    {shown.themes!.actions.map((a) => (
+                      <li key={a}>{a}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className={s.compMeta}>
+                <span>
+                  {`From ${shown.reviewsUsed} reviews with text${shown.reviewsFrom ? `, ${fmtShort(shown.reviewsFrom)} to ${fmtShort(shown.reviewsTo ?? shown.reviewsFrom)}` : ""} (the last 12 months, up to 150). Summarised by Claude on ${fmtShort(shown.createdAt)}; quotes are word for word, counts are approximate.`}
+                  {latestFailed && ` The latest refresh (${fmtShort(latestFailed.createdAt)}) failed: ${latestFailed.error}`}
+                </span>
+                <RefreshThemes clientId={c.id} />
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className={s.band}>
+        <div className={s.in}>
           <h2 className={s.sec}>Alerts, last 90 days</h2>
           {!alerts.ok ? (
             <p className={s.warn}>Alerts could not load: {alerts.error}</p>
@@ -296,5 +339,27 @@ export default async function ReviewPulseClientPage({ params }: { params: Promis
         </div>
       </section>
     </PulseFrame>
+  );
+}
+
+function ThemeList({ title, items, empty }: { title: string; items: Theme[]; empty: string }) {
+  return (
+    <div>
+      <h3 className={s.themeHead}>{title}</h3>
+      {items.length === 0 ? (
+        <p className={s.soon}>{empty}</p>
+      ) : (
+        <ul className={s.themes}>
+          {items.map((t) => (
+            <li key={t.label}>
+              <b>{t.label}</b>
+              {t.mentions != null && t.mentions > 0 && <span className={s.mentions}>{`about ${t.mentions} review${t.mentions === 1 ? "" : "s"}`}</span>}
+              {t.detail && <p>{t.detail}</p>}
+              {t.quote && <q>{t.quote}</q>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
