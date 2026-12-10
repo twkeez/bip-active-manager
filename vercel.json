@@ -12,6 +12,7 @@
     { "path": "/api/cron/gbp-sync", "schedule": "10 9 * * *" },
     { "path": "/api/cron/review-alerts", "schedule": "45 9 * * *" },
     { "path": "/api/cron/review-competitors", "schedule": "30 10 2 * *" },
+    { "path": "/api/cron/review-themes", "schedule": "30 10 3 * *" },
     { "path": "/api/cron/organic-rank", "schedule": "5 7-12 1 * *" },
     { "path": "/api/cron/master-sheet", "schedule": "50 10 * * *" }
   ]

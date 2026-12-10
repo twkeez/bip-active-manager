@@ -36,6 +36,8 @@ export const MODELS = {
   canaryDraft: "claude-opus-5",
   /** Review Pulse: suggested replies to bad Google reviews (lib/reviews/alert-job.ts). */
   reviewReply: "claude-haiku-5-5",
+  /** Review Pulse: what reviewers say, monthly per practice (lib/reviews/themes.ts). */
+  reviewThemes: "claude-sonnet-5-5",
   /** Help Desk Report categories (lib/help-desk/categorize.ts). */
   helpDeskCategories: "claude-haiku-5-5",
 

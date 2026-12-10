@@ -298,7 +298,7 @@ export async function runReviewAlerts(admin: SupabaseClient, options: AlertJobOp
 }
 
 /** Upsert pulled reviews into client_reviews; returns the ids that were already stored. */
-async function storeReviews(admin: SupabaseClient, clientId: number, reviews: ReviewRecord[], dryRun: boolean, now: Date) {
+export async function storeReviews(admin: SupabaseClient, clientId: number, reviews: ReviewRecord[], dryRun: boolean, now: Date) {
   const ids = reviews.map((r) => r.reviewId);
   const existing = new Set<string>();
   if (ids.length) {
