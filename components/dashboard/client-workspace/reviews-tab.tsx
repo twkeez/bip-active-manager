@@ -20,6 +20,7 @@ const STALE_HOURS = 36;
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const fmtShortDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${Math.abs(n) === 1 ? "" : "s"}`;
 const fileName = (name: string) => `${name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "practice"}-review-qr`;
 
@@ -112,14 +113,14 @@ export default function ReviewsTab({ clientId }: { clientId: number }) {
   const kpis: Array<{ value: string; label: string }> = [
     {
       value: pace.last90 ? `${pace.last90.newReviews >= 0 ? "+" : ""}${pace.last90.newReviews}` : "–",
-      label: pace.last90 ? "new reviews, last 90 days" : `last 90 days: history starts ${fmtDate(pace.historyStart!)}`,
+      label: pace.last90 ? "new reviews, last 90 days" : "last 90 days: not enough nightly checks yet",
     },
     {
       value: thisMonth?.newReviews != null ? `${thisMonth.newReviews >= 0 ? "+" : ""}${thisMonth.newReviews}` : "–",
       label: "so far this month",
     },
-    { value: avg != null ? avg.toFixed(1) : "–", label: avg != null ? `a month on average (${plural(fullMonths.length, "full month")})` : "monthly average: needs a full month" },
-    { value: pace.lastIncreaseAt ? fmtDate(pace.lastIncreaseAt) : "–", label: "latest new review seen" },
+    { value: avg != null ? avg.toFixed(1) : "–", label: avg != null ? `monthly average, ${plural(fullMonths.length, "full month")}` : "monthly average: needs a full month" },
+    { value: pace.lastIncreaseAt ? fmtShortDate(pace.lastIncreaseAt) : "–", label: "latest new review seen" },
   ];
 
   return (
@@ -150,7 +151,7 @@ export default function ReviewsTab({ clientId }: { clientId: number }) {
             </div>
           </div>
 
-          <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-bip-border bg-bip-border sm:grid-cols-4">
+          <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-bip-border bg-bip-border xl:grid-cols-4">
             {kpis.map((k) => (
               <div key={k.label} className="bg-bip-card px-3 py-2.5">
                 <dt className="sr-only">{k.label}</dt>
