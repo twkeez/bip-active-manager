@@ -75,3 +75,23 @@ export function QrActions({ link, svg, name }: { link: string; svg: string; name
     </>
   );
 }
+
+/** Copy a suggested reply. */
+export function CopyReply({ text }: { text: string }) {
+  const [label, setLabel] = useState("Copy reply");
+  return (
+    <button
+      type="button"
+      className={s.pill}
+      onClick={() => {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => setLabel("Copied"))
+          .catch(() => setLabel("Copy failed; select the text"))
+          .finally(() => setTimeout(() => setLabel("Copy reply"), 2500));
+      }}
+    >
+      {label}
+    </button>
+  );
+}

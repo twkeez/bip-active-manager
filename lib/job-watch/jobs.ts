@@ -25,6 +25,13 @@ export const WATCHED_JOBS: WatchedJob[] = [
   { key: "seo-sync", name: "Search Console sync", schedule: "nightly", overdueAfterHours: 26 },
   { key: "ga4-sync", name: "Google Analytics sync", schedule: "nightly", overdueAfterHours: 26 },
   { key: "gbp-sync", name: "Business Profile sync", schedule: "nightly", overdueAfterHours: 26 },
+  {
+    key: "review-alerts",
+    name: "Review Pulse alerts",
+    schedule: "nightly, after the Business Profile sync",
+    overdueAfterHours: 26,
+    watchedFrom: "2026-12-11T09:45:00Z",
+  },
   // Maps rank tracker: its schedule was stopped on 2026-11-25 (Tom: "Kill the
   // maps rank tracker for now"). Its Run now button still works. To turn it
   // back on, restore its line in vercel.json ("40 12 * * *") and this entry:

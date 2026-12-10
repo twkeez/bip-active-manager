@@ -34,6 +34,8 @@ export const MODELS = {
   threadClassifier: "claude-haiku-5-5",
   /** Coal Mines: drafting a new canary (lib/coal-mines/draft-canary.ts). */
   canaryDraft: "claude-opus-5",
+  /** Review Pulse: suggested replies to bad Google reviews (lib/reviews/alert-job.ts). */
+  reviewReply: "claude-haiku-5-5",
   /** Help Desk Report categories (lib/help-desk/categorize.ts). */
   helpDeskCategories: "claude-haiku-5-5",
 

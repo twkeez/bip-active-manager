@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
-import { loadPulseClients, type PulseClient } from "@/lib/reviews/load";
+import { loadPulseAlerts, loadPulseClients, type PulseClient } from "@/lib/reviews/load";
+import { AlertList } from "@/components/review-pulse/alert-list";
 import { PulseFrame, fmtShort, signed } from "@/components/review-pulse/pulse-chrome";
 import s from "@/components/review-pulse/review-pulse.module.css";
 
@@ -46,6 +47,8 @@ export default async function ReviewPulsePage() {
     );
   }
 
+  const alerts = await loadPulseAlerts(supabase, 30);
+  const names = new Map(clients.map((c) => [c.id, c.name]));
   const rows = clients.map((c) => ({ c, flag: flagFor(c) }));
   rows.sort((a, b) => Number(Boolean(b.flag)) - Number(Boolean(a.flag)) || a.c.name.localeCompare(b.c.name));
 
@@ -86,6 +89,20 @@ export default async function ReviewPulsePage() {
               <span>need a look</span>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className={s.band}>
+        <div className={s.in}>
+          <h2 className={s.sec}>Alerts, last 30 days</h2>
+          <p className={s.lede}>New one- and two-star Google reviews and rating drops, found each morning after the nightly check and emailed with a suggested reply.</p>
+          {!alerts.ok ? (
+            <p className={s.warn}>Alerts could not load: {alerts.error}</p>
+          ) : alerts.alerts.length === 0 ? (
+            <p className={s.soon}>No bad reviews or rating drops in the last 30 days.</p>
+          ) : (
+            <AlertList alerts={alerts.alerts} names={names} />
+          )}
         </div>
       </section>
 
