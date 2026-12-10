@@ -1179,13 +1179,13 @@ export default function ClientOverview({
             title="Reporting"
             sub={reportingSub}
           />
-          {isReputationClient(client.orm) && (
+          {isAdminUser && isReputationClient(client.orm) && (
             <ModuleTile
-              href={`/dashboard/clients/${client.id}?tab=reviews`}
+              href={`/review-pulse/${client.id}`}
               icon={Star}
               tint={T.blueTint}
               stroke={T.blue}
-              title="Reviews"
+              title="Review Pulse"
               sub="Rating, review pace and QR code"
             />
           )}
