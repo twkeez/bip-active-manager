@@ -167,3 +167,11 @@
 .reply { margin-top: 10px; }
 .reply summary { cursor: pointer; color: var(--blue); font-size: 15px; }
 .reply p { background: var(--soft); border-radius: 10px; padding: 10px 12px; margin: 8px 0; max-width: 75ch; white-space: pre-wrap; }
+
+/* Competitors */
+.checkRow { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.checkError { color: #b42318; font-size: 14px; }
+.you td { background: var(--soft); font-weight: 700; }
+.youTag { font-size: 12px; font-weight: 700; color: #fff; background: var(--navy); border-radius: 8px; padding: 1px 7px; margin-left: 6px; }
+:global([data-theme="dark"]) .youTag { color: #0c1220; }
+.compMeta { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0 0; font-size: 14px; color: var(--mute); }
