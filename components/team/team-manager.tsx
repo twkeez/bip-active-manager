@@ -13,17 +13,44 @@ export type TeamMember = {
   role: UserRole;
   /** Sections opened for a strategist on top of Clients (lib/auth/sections.ts). */
   grants: SectionGrant[];
+  /** "Name on the Master Sheet" as saved. Null: the first word of their name is used. */
+  sheetName: string | null;
+  /** The name actually looked for in the sheet's Strategist column (lower case). */
+  matchName: string | null;
+  /** Clients the sheet gives this person. */
+  sheetClients: number;
+};
+
+/** What the next sheet refresh would change, worked out on the server (lib/clients/sheet-strategists.ts). */
+export type SheetPreview = {
+  error: string | null;
+  clientsPerPerson: Record<string, number>;
+  changes: Array<{
+    clientName: string;
+    before: string | null;
+    after: string | null;
+    peopleBefore: number;
+    peopleAfter: number;
+  }>;
+  namesToFix: string[];
+  noStrategist: string[];
+  unmatchedPractices: string[];
 };
 
 export default function TeamManager({
   initialMembers,
   currentUserId,
   grantsColumn,
+  sheetNameColumn,
+  preview,
 }: {
   initialMembers: TeamMember[];
   currentUserId: string;
   /** False until the section_grants migration is applied. */
   grantsColumn: boolean;
+  /** False until the sheet_name migration is applied. */
+  sheetNameColumn: boolean;
+  preview: SheetPreview;
 }) {
   const router = useRouter();
   const [members, setMembers] = useState(initialMembers);
@@ -123,6 +150,29 @@ export default function TeamManager({
     } catch (err) {
       setMembers(prev); // revert
       setRowError(err instanceof Error ? err.message : "Could not change their sections.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  async function saveSheetName(member: TeamMember, value: string) {
+    const next = value.trim();
+    if (next === (member.sheetName ?? "")) return;
+    setSavingId(member.id);
+    setRowError(null);
+    try {
+      const res = await fetch("/api/team/sheet-name", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: member.id, sheetName: next }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not save their sheet name.");
+      // The counts and the preview come from the server; reload them.
+      router.refresh();
+      setMembers((ms) => ms.map((m) => (m.id === member.id ? { ...m, sheetName: next || null } : m)));
+    } catch (err) {
+      setRowError(err instanceof Error ? err.message : "Could not save their sheet name.");
     } finally {
       setSavingId(null);
     }
@@ -253,6 +303,9 @@ export default function TeamManager({
               <tr>
                 <th className="px-4 py-2.5 text-left font-semibold">Name</th>
                 <th className="px-4 py-2.5 text-left font-semibold">Email</th>
+                <th className="px-4 py-2.5 text-left font-semibold" title="The name this person goes by in the Master Sheet's Strategist column">
+                  Name on the Master Sheet
+                </th>
                 <th className="px-4 py-2.5 text-left font-semibold">Sections</th>
                 <th className="px-4 py-2.5 text-right font-semibold">Access</th>
                 <th className="px-4 py-2.5 text-right font-semibold">Role</th>
@@ -269,6 +322,23 @@ export default function TeamManager({
                       {isSelf && <span className="ml-2 text-[10px] uppercase tracking-wide text-bip-subtle">you</span>}
                     </td>
                     <td className="px-4 py-2.5 text-bip-muted">{m.email}</td>
+                    <td className="px-4 py-2.5">
+                      <input
+                        key={`${m.id}-${m.sheetName ?? ""}`}
+                        defaultValue={m.sheetName ?? ""}
+                        placeholder={m.matchName ?? "No name"}
+                        disabled={!sheetNameColumn || savingId === m.id}
+                        onBlur={(e) => void saveSheetName(m, e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                        }}
+                        aria-label={`Name on the Master Sheet for ${m.full_name || m.email}`}
+                        className="w-28 rounded-lg border border-bip-border bg-bip-page px-2 py-1 text-xs text-bip-text outline-none focus:border-bip-accent disabled:opacity-60"
+                      />
+                      <span className="ml-2 text-[11px] text-bip-muted">
+                        {m.sheetClients} client{m.sheetClients === 1 ? "" : "s"}
+                      </span>
+                    </td>
                     <td className="px-4 py-2.5">
                       {m.role === "admin" ? (
                         <span className="text-xs text-bip-muted">All sections</span>
@@ -333,6 +403,82 @@ export default function TeamManager({
           </table>
         </div>
       </section>
+
+      <SheetSection preview={preview} sheetNameColumn={sheetNameColumn} />
     </div>
+  );
+}
+
+/**
+ * Who sees which client comes from the Master Sheet's Strategist column. This
+ * says what the next refresh of the sheet will change, and which names it
+ * can't match. Nothing is applied from here.
+ */
+function SheetSection({ preview, sheetNameColumn }: { preview: SheetPreview; sheetNameColumn: boolean }) {
+  return (
+    <section>
+      <h2 className="mb-1 text-sm font-semibold text-bip-text">Who sees which client</h2>
+      <p className="mb-3 text-xs text-bip-muted">
+        Follows the Master Sheet&apos;s Strategist column. Every morning&apos;s sheet refresh, and the Refresh button in
+        Project Wiring, gives each client to the people its Strategist names (&quot;Daniel/Tom&quot; gives it to both).
+        A client with no strategist on the sheet, or not on the sheet, is open to admins only. Admins see every client
+        either way. A person is matched by their Name on the Master Sheet, or by the first word of their name when
+        that&apos;s empty.
+      </p>
+      {!sheetNameColumn && (
+        <p className="mb-3 rounded-lg border border-bip-border bg-bip-card px-3 py-2 text-xs text-bip-muted">
+          Names on the Master Sheet can&apos;t be saved, and the sheet won&apos;t update who sees which client, until
+          the database update that comes with this release is applied.
+        </p>
+      )}
+      {preview.error ? (
+        <p className="rounded-lg border border-bip-danger/30 bg-bip-danger/10 px-3 py-2 text-sm text-bip-danger">
+          {preview.error}
+        </p>
+      ) : (
+        <div className="space-y-3 text-xs text-bip-text">
+          {preview.namesToFix.length > 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+              <p className="font-semibold">Names to fix</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                {preview.namesToFix.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {preview.noStrategist.length > 0 && (
+            <p>
+              <span className="font-semibold">No strategist on the sheet (admins only):</span>{" "}
+              {preview.noStrategist.join(", ")}
+            </p>
+          )}
+          {preview.unmatchedPractices.length > 0 && (
+            <p>
+              <span className="font-semibold">On the sheet but matched to no single client record (admins only until fixed):</span>{" "}
+              {preview.unmatchedPractices.join(", ")}
+            </p>
+          )}
+          <details className="rounded-lg border border-bip-border px-3 py-2">
+            <summary className="cursor-pointer font-semibold">
+              The next refresh changes {preview.changes.length} client{preview.changes.length === 1 ? "" : "s"}
+            </summary>
+            {preview.changes.length === 0 ? (
+              <p className="mt-2 text-bip-muted">Every client already matches the sheet.</p>
+            ) : (
+              <ul className="mt-2 space-y-0.5">
+                {preview.changes.map((change) => (
+                  <li key={change.clientName}>
+                    {change.clientName}: {change.before || "no strategist"} ({change.peopleBefore}{" "}
+                    {change.peopleBefore === 1 ? "person" : "people"}) → {change.after || "no strategist"} (
+                    {change.peopleAfter} {change.peopleAfter === 1 ? "person" : "people"})
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+        </div>
+      )}
+    </section>
   );
 }

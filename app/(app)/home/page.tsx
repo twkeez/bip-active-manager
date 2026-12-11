@@ -29,7 +29,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const [report, monthly] = await Promise.all([loadRosterReport(supabase), loadMonthlyList(supabase, month, isAdmin)]);
 
   // My clients: roster clients whose Strategist on the Master Sheet names you.
-  const names = viewerSheetNames(profile);
+  // The Name on the Master Sheet column ships as SQL run by hand; until it is,
+  // this falls back to the first word of your name.
+  const { data: sheetNameRow, error: sheetNameError } = await supabase
+    .from("profiles")
+    .select("sheet_name")
+    .eq("id", user.id)
+    .maybeSingle<{ sheet_name: string | null }>();
+  const names = viewerSheetNames(profile ? { ...profile, sheet_name: sheetNameRow?.sheet_name ?? null } : null);
   const sheetStrategist = new Map<number, string | null>();
   const mine = new Set<number>();
   for (const entry of report.roster.entries) {
@@ -38,8 +45,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     if (strategistNames(entry.strategist, names)) mine.add(entry.clientId);
   }
   // Without the sheet there's no way to tell whose clients are whose: say so and show everyone.
+  const sheetNameUnreadable = sheetNameError && sheetNameError.code !== "42703" ? sheetNameError.message : null;
   const mineError = report.roster.error
     ? `The Master Sheet couldn't be read, so this shows everyone. ${report.roster.error}`
+    : sheetNameUnreadable
+      ? `Your Name on the Master Sheet couldn't be read, so this shows everyone. ${sheetNameUnreadable}`
     : names.length === 0
       ? "Your profile has no name to look for in the Master Sheet's Strategist column, so this shows everyone."
       : null;

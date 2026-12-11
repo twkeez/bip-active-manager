@@ -86,7 +86,7 @@ export type SheetRoster = {
   needsStrategist: string[];
 };
 
-const PLACEHOLDER_STRATEGISTS = new Set(["need", "needed", "tbd", "?", "n/a", "na", "none"]);
+export const PLACEHOLDER_STRATEGISTS = new Set(["need", "needed", "tbd", "?", "n/a", "na", "none"]);
 
 function trimmed(value: string | null | undefined) {
   const out = value?.trim();

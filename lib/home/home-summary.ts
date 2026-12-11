@@ -1,3 +1,4 @@
+import { sheetNameFor } from "@/lib/clients/sheet-strategists";
 import type { ResponseReportRow } from "@/lib/basecamp/load-response-report";
 import { isDismissed, shapeAndSort, waitTone, type ShapedReportRow } from "@/lib/basecamp/response-report";
 import type { MonthlyListRow } from "@/lib/reporting/monthly-list";
@@ -9,11 +10,11 @@ import { countStates, type StateCounts } from "@/lib/reporting/monthly";
  * Nothing here reads or writes; it only narrows and counts.
  *
  * "My clients" are the clients whose Strategist on the Master Sheet (column I)
- * names the viewer, alone or shared ("Daniel/Tom" counts for both). Tom chose
- * the sheet over the strategist fields stored on each client (Nov 25, 2026):
- * those were filled once by hand and don't follow the sheet. Every working
- * strategist is an admin, so the access rules show them every client; this
- * filter is what keeps Home personal.
+ * names the viewer, alone or shared ("Daniel/Tom" counts for both). Since
+ * Dec 11, 2026 the strategist fields stored on each client are rewritten from
+ * the same column at every sheet refresh (lib/clients/sheet-strategists.ts), so
+ * this list and what a strategist can open agree. Admins can open every client,
+ * so for them this filter is what keeps Home personal.
  */
 
 export type HomeView = "mine" | "all";
@@ -136,14 +137,17 @@ export function predatesReportTracking(month: string): boolean {
 }
 
 /**
- * The names the viewer goes by in the sheet's Strategist column: the first word
- * of their profile name ("Tom"), or of their email when the profile has no name.
- * Lower case, for comparing.
+ * The names the viewer goes by in the sheet's Strategist column, lower case:
+ * their Name on the Master Sheet from the Team page, or else the first word of
+ * their profile name, or else of their email. The same rule decides who can
+ * open which client (lib/clients/sheet-strategists.ts).
  */
-export function viewerSheetNames(profile: { full_name?: string | null; email?: string | null } | null): string[] {
-  const fromName = profile?.full_name?.trim().split(/\s+/)[0] ?? "";
-  const fromEmail = profile?.email?.split("@")[0]?.split(/[._-]/)[0] ?? "";
-  const name = (fromName || fromEmail).toLowerCase();
+export function viewerSheetNames(
+  profile: { full_name?: string | null; email?: string | null; sheet_name?: string | null } | null,
+): string[] {
+  const name = sheetNameFor(
+    profile ? { full_name: profile.full_name ?? null, email: profile.email ?? null, sheet_name: profile.sheet_name ?? null } : null,
+  );
   return name ? [name] : [];
 }
 
