@@ -293,8 +293,13 @@ export const GUIDE: Guide = {
             "Invite a teammate as a Strategist or Admin",
             "Change someone's role",
             "Make a set-password link to send them yourself",
+            "Set the name each person goes by in the Master Sheet's Strategist column",
+            "See the names to fix (a Strategist name that fits nobody, or two people) and what the next refresh will change",
           ],
-          notes: ["It won't let you remove the last admin."],
+          notes: [
+            "It won't let you remove the last admin.",
+            "Who sees which client comes from the Master Sheet's Strategist column, copied every morning and on Refresh in Project Wiring. A strategist sees the clients the sheet names them on (both people on a shared row like Daniel/Tom); admins see everything.",
+          ],
         },
         {
           href: "/coal-mines",

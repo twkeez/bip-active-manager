@@ -95,7 +95,8 @@ export async function PATCH(
     // The full address, for research (2026-10-09).
     "street_address",
     "zip",
-    "marketing_strategist",
+    // marketing_strategist is not editable here: the Master Sheet's Strategist
+    // column decides it and the morning refresh rewrites it (2026-12-11).
     "tier",
     "seo",
     "ppc",

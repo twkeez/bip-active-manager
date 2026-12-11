@@ -4,6 +4,9 @@ import { MasterSheetRefreshError, refreshMasterSheetFromDrive, replaceMasterShee
 import { getProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { loadSheetRoster } from "@/lib/basecamp/sheet-roster";
+import { describeIssues, syncStrategistsFromSheet } from "@/lib/clients/sheet-strategists";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const maxDuration = 60;
 
@@ -18,7 +21,27 @@ export const maxDuration = 60;
  * a practice dropping off it is information — merging would keep a stale row
  * alive forever and quietly turn a removed practice into a permanent "on the
  * sheet" answer.
+ *
+ * Like the morning job, a refresh also rewrites who sees which client from the
+ * sheet's Strategist column (lib/clients/sheet-strategists.ts).
  */
+
+/** Runs the strategist update after a refresh and says what happened, in words. */
+async function updateWhoSees(admin: SupabaseClient) {
+  const roster = await loadSheetRoster(admin);
+  try {
+    const result = await syncStrategistsFromSheet(admin, roster);
+    return {
+      changed: result.updated,
+      problems: [...result.failed.map((line) => `Could not update ${line}`), ...describeIssues(result.plan.issues)],
+    };
+  } catch (error) {
+    return {
+      changed: 0,
+      problems: [`Who sees which client was not updated: ${error instanceof Error ? error.message : "unknown error"}`],
+    };
+  }
+}
 export async function POST(request: Request) {
   const supabase = await createClient();
   const profile = await getProfile(supabase);
@@ -33,10 +56,10 @@ export async function POST(request: Request) {
   try {
     if (csv) {
       const imported = await replaceMasterSheet(admin, parseMasterSheet(csv), profile.email);
-      return NextResponse.json({ ok: true, imported, source: "upload", duplicates: [] });
+      return NextResponse.json({ ok: true, imported, source: "upload", duplicates: [], strategists: await updateWhoSees(admin) });
     }
     const { imported, duplicates } = await refreshMasterSheetFromDrive(admin, profile.email);
-    return NextResponse.json({ ok: true, imported, source: "drive", duplicates });
+    return NextResponse.json({ ok: true, imported, source: "drive", duplicates, strategists: await updateWhoSees(admin) });
   } catch (error) {
     const status = error instanceof MasterSheetRefreshError ? error.status : 500;
     return NextResponse.json(
