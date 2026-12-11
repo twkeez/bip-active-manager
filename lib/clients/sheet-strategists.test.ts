@@ -107,13 +107,13 @@ describe("planStrategistAssignments", () => {
     expect(describeIssues(plan.issues)[0]).toContain("so neither gets");
   });
 
-  it("clears access on a client the sheet doesn't list but keeps its strategist text", () => {
+  it("clears access and strategist text on a client the sheet doesn't list", () => {
     const plan = planStrategistAssignments(
       [],
       [client(6, { marketing_strategist: "Melissa", strategist_user_id: "u-melissa", strategist_user_ids: ["u-melissa"] })],
       people,
     );
-    expect(plan.changes[0].after).toEqual({ marketing_strategist: "Melissa", strategist_user_id: null, strategist_user_ids: [] });
+    expect(plan.changes[0].after).toEqual({ marketing_strategist: null, strategist_user_id: null, strategist_user_ids: [] });
     expect(plan.matchedClients).toBe(0);
   });
 

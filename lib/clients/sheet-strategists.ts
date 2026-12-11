@@ -113,8 +113,9 @@ function label(person: SheetPerson): string {
  *
  * - A client matched to a sheet row gets the people its Strategist names, and
  *   its Strategist text as the sheet has it ("Daniel/Tom").
- * - A client on no sheet row with a Package gets nobody, so only admins open
- *   it. Its Strategist text is left as it is.
+ * - A client on no sheet row with a Package gets nobody and no Strategist
+ *   text, so only admins open it. The sheet wins outright; the one-time
+ *   backup table keeps what was there before (Tom, Dec 11).
  */
 export function planStrategistAssignments(
   entries: readonly RosterEntry[],
@@ -179,7 +180,7 @@ export function planStrategistAssignments(
     const primary =
       client.strategist_user_id && ids.includes(client.strategist_user_id) ? client.strategist_user_id : (ids[0] ?? null);
     const after: AssignmentValues = {
-      marketing_strategist: slot ? slot.texts.join("; ") || null : client.marketing_strategist,
+      marketing_strategist: slot ? slot.texts.join("; ") || null : null,
       strategist_user_id: primary,
       strategist_user_ids: ids,
     };
