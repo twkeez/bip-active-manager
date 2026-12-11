@@ -305,7 +305,7 @@ export const GUIDE: Guide = {
           notes: [
             "It won't let you remove the last admin.",
             "Who sees which client comes from the Master Sheet's Strategist column, copied every morning and on Refresh in Project Wiring. A strategist sees the clients the sheet names them on (both people on a shared row like Daniel/Tom); admins see everything.",
-            "Services and hours come from the Marketing Services Tracking sheet, read once each morning. A client on neither sheet has its services turned off, unless it's being onboarded. A This looks wrong report closes on its own when the sheet's value changes.",
+            "Services and hours come from the Marketing Services Tracking sheet, read once each morning. A client with no Package on the Master Sheet, or not on it at all, has its services turned off, unless it's being onboarded. A This looks wrong report closes on its own when the sheet's value changes.",
           ],
         },
         {

@@ -23,6 +23,15 @@ describe("buildSheetRoster", () => {
     expect(roster.entries.map((e) => e.practiceName)).toEqual(["Oak Vet"]);
   });
 
+  it("lists clients whose practice is on the sheet with no Package", () => {
+    const roster = buildSheetRoster(
+      [row("Oak Vet"), row("Elm Vet", null), row("Ash Vet", "  "), row("Fir Vet", null), row("Oak Vet", null)],
+      [client(1, "Oak Vet"), client(2, "Elm Vet"), client(3, "Ash Vet"), client(4, "Pine Vet")],
+    );
+    // Oak Vet also has a Package row, so it is a roster client, not this.
+    expect(roster.noPackageClientIds).toEqual([2, 3]);
+  });
+
   it("matches by exact name, ignoring case and punctuation", () => {
     const [entry] = buildSheetRoster([row("Dr. Poe's Veterinary Essentials")], [client(4, "dr poes veterinary essentials")]).entries;
     expect(entry).toMatchObject({ state: "ready", clientId: 4, projectId: "p4", matchedBy: "name" });

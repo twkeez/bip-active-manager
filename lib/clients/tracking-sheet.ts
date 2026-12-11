@@ -227,8 +227,12 @@ export function describeHours(values: Pick<ClientSheetValues, SheetHoursField>):
 export type ServiceChange = {
   clientId: number;
   clientName: string;
-  /** Where the new values come from. */
-  source: "sheet" | "not_on_sheet";
+  /**
+   * Where the new values come from: the tracking sheet, the Master Sheet
+   * listing the practice with no Package, or the practice not being on the
+   * Master Sheet at all. The last two both mean no services and no hours.
+   */
+  source: "sheet" | "no_package" | "not_on_sheet";
   /** The sheet row, when source is "sheet". */
   sheetAccount: string | null;
   before: ClientSheetValues;
@@ -323,16 +327,19 @@ const ALL_OFF: ClientSheetValues = {
  * - A client the sheet speaks for gets the sheet's values. A cell the app
  *   can't read (such as "F/P") leaves that one field as it is and is listed.
  * - A client on the roster with no row here is left as it is and listed.
- * - A client on neither sheet has no marketing services: everything is turned
- *   off and its hours cleared. The sheet wins outright (Tom, Dec 11). The one
- *   exception is a client being onboarded, which is left alone until it lands
- *   on the sheet.
+ * - A client with no Package on the Master Sheet, or not on it at all, has no
+ *   marketing services: everything is turned off and its hours cleared. The
+ *   sheet wins outright (Tom, Dec 11). The one exception is a client being
+ *   onboarded, which is left alone until it lands on the sheet.
  */
 export function planServiceSync(
   accounts: readonly TrackingAccount[],
   entries: readonly RosterEntry[],
   clients: readonly ClientForSheet[],
+  /** Clients listed on the Master Sheet with no Package. */
+  noPackageClientIds: readonly number[] = [],
 ): TrackingPlan {
+  const noPackage = new Set(noPackageClientIds);
   const entriesByName = new Map<string, RosterEntry[]>();
   for (const entry of entries) {
     const key = normalizeClientName(entry.practiceName);
@@ -414,7 +421,7 @@ export function planServiceSync(
       continue;
     } else {
       after = ALL_OFF;
-      source = "not_on_sheet";
+      source = noPackage.has(client.id) ? "no_package" : "not_on_sheet";
     }
 
     const update: Partial<ClientSheetValues> = {};

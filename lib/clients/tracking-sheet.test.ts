@@ -204,6 +204,21 @@ describe("planServiceSync", () => {
     });
   });
 
+  it("turns off a client listed on the Master Sheet with no Package, and says so", () => {
+    const plan = planServiceSync(
+      accounts(),
+      [],
+      [client(7, { seo: "Premium", total_package_hours: 4 }), client(10, { ppc: "Premium" })],
+      [7],
+    );
+    // Sorted by name, so "Client 10" comes first.
+    expect(plan.changes.map((c) => [c.clientId, c.source])).toEqual([
+      [10, "not_on_sheet"],
+      [7, "no_package"],
+    ]);
+    expect(plan.changes[1]).toMatchObject({ update: { seo: "N", total_package_hours: null } });
+  });
+
   it("leaves a client being onboarded alone until it reaches the sheet", () => {
     const plan = planServiceSync(accounts(), [], [client(8, { seo: "Premium", onboarding_status: "active" })]);
     expect(plan.changes).toEqual([]);

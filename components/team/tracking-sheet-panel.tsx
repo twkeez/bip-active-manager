@@ -53,6 +53,7 @@ export default function TrackingSheetPanel({ tracking, people }: { tracking: Tra
   }
 
   const fromSheet = tracking.changes.filter((c) => c.source === "sheet");
+  const noPackage = tracking.changes.filter((c) => c.source === "no_package");
   const offSheet = tracking.changes.filter((c) => c.source === "not_on_sheet");
   const readAt = tracking.readAt ? new Date(tracking.readAt).toLocaleString() : null;
 
@@ -61,8 +62,9 @@ export default function TrackingSheetPanel({ tracking, people }: { tracking: Tra
       <h2 className="mb-1 text-sm font-semibold text-bip-text">Services and hours</h2>
       <p className="mb-3 text-xs text-bip-muted">
         Come from the Marketing Services Tracking sheet (Marketing Services tab). The morning job reads it once with the
-        Master Sheet. Each account is tied to its client through the Master Sheet&apos;s practice name. A client on
-        neither sheet has its services turned off and hours cleared, unless it&apos;s being onboarded. Nobody edits these
+        Master Sheet. Each account is tied to its client through the Master Sheet&apos;s practice name. A client with no
+        Package on the Master Sheet, or not on it at all, has its services turned off and hours cleared, unless it&apos;s
+        being onboarded. Nobody edits these
         in the app; &ldquo;This looks wrong&rdquo; on a client page emails the people ticked below.
       </p>
 
@@ -156,9 +158,15 @@ export default function TrackingSheetPanel({ tracking, people }: { tracking: Tra
           </details>
           <details className="rounded-lg border border-bip-border px-3 py-2">
             <summary className="cursor-pointer font-semibold">
-              …and turn off {offSheet.length} client{offSheet.length === 1 ? "" : "s"} that are on neither sheet
+              …turn off {noPackage.length} client{noPackage.length === 1 ? "" : "s"} listed on the Master Sheet with no Package
             </summary>
-            <ChangeList changes={offSheet} empty="No client outside the sheets has services or hours." />
+            <ChangeList changes={noPackage} empty="No client listed without a Package has services or hours." />
+          </details>
+          <details className="rounded-lg border border-bip-border px-3 py-2">
+            <summary className="cursor-pointer font-semibold">
+              …and turn off {offSheet.length} client{offSheet.length === 1 ? "" : "s"} that aren&apos;t on the Master Sheet at all
+            </summary>
+            <ChangeList changes={offSheet} empty="No client missing from the Master Sheet has services or hours." />
           </details>
         </div>
       )}

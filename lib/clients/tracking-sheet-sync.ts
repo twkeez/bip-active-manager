@@ -176,7 +176,7 @@ export async function previewServiceSync(admin: SupabaseClient, roster: LoadedSh
   if (copy.accounts.length === 0) {
     throw new Error("The tracking sheet hasn't been read yet. It's read each morning, or press Read it now.");
   }
-  const plan = planServiceSync(copy.accounts, roster.entries, clients);
+  const plan = planServiceSync(copy.accounts, roster.entries, clients, roster.noPackageClientIds);
   return { ...plan, copy: { readAt: copy.readAt, readBy: copy.readBy }, accounts: copy.accounts.length };
 }
 

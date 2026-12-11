@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LoadedSheetRoster } from "@/lib/basecamp/sheet-roster";
 import { loadOpenReports, type SheetReport } from "@/lib/clients/sheet-issues";
-import { describeHours, describeServices, describeTrackingIssues } from "@/lib/clients/tracking-sheet";
+import { describeHours, describeServices, describeTrackingIssues, type ServiceChange } from "@/lib/clients/tracking-sheet";
 import { alertPeopleIds, isCopyingOn, previewServiceSync } from "@/lib/clients/tracking-sheet-sync";
 
 /** What the Team page shows about the tracking sheet. Worked out from stored copies; no Google read. */
@@ -14,7 +14,7 @@ export type TrackingPanelData = {
   changes: Array<{
     clientId: number;
     clientName: string;
-    source: "sheet" | "not_on_sheet";
+    source: ServiceChange["source"];
     servicesBefore: string;
     servicesAfter: string;
     hoursBefore: string;
