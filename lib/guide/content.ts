@@ -44,13 +44,15 @@ export const GUIDE: Guide = {
             "Open a client waiting on us, or their last Basecamp message",
             "Open a report that isn't sent yet",
             "In Everyone, see each strategist's numbers side by side",
+            "If you get the sheet emails, see Sheet issues: rows on the Master Sheet or the tracking sheet the morning read couldn't match, and open This looks wrong reports. Mark each one Fixed on the sheet or Not a problem",
           ],
           notes: [
             "The Basecamp numbers are the Response Report's, and the report states are Monthly reports'. Go there for every client, other months and the actions.",
             "The reports shown are for last month, the month reports are written for. It moves on at the start of each month.",
             "Report tracking began November 25, 2026. An October report finished before then shows Not started until it's marked on Monthly reports.",
             "Strategists in the Everyone table are named as in column I of the Master Sheet.",
-            "Home only shows things; nothing is changed or sent from it.",
+            "Home only shows things; nothing is changed or sent from it, except closing a sheet issue.",
+            "Sheet issues show only for the people ticked under Who gets the emails on the Team page. One who can't open Home sees them at the top of Clients.",
           ],
         },
         {

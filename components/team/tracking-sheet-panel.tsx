@@ -42,6 +42,16 @@ export default function TrackingSheetPanel({ tracking, people }: { tracking: Tra
     }
   }
 
+  function readMessage(p: Record<string, unknown>): string {
+    const issues = p.issues as { opened?: number; closed?: number; problems?: string[] } | undefined;
+    const parts = [`Read the sheet: ${String(p.imported)} accounts. Nothing on any client changed.`];
+    if (issues) {
+      parts.push(`Sheet issues on Home: ${issues.opened ?? 0} new, ${issues.closed ?? 0} closed.`);
+      if (issues.problems?.length) parts.push(issues.problems.join(" "));
+    }
+    return parts.join(" ");
+  }
+
   const fromSheet = tracking.changes.filter((c) => c.source === "sheet");
   const offSheet = tracking.changes.filter((c) => c.source === "not_on_sheet");
   const readAt = tracking.readAt ? new Date(tracking.readAt).toLocaleString() : null;
@@ -66,7 +76,7 @@ export default function TrackingSheetPanel({ tracking, people }: { tracking: Tra
         <button
           type="button"
           disabled={busy !== null}
-          onClick={() => void act("read", {}, (p) => `Read the sheet: ${String(p.imported)} accounts. Nothing on any client changed.`)}
+          onClick={() => void act("read", {}, readMessage)}
           className="rounded-lg border border-bip-border px-2.5 py-1 font-medium text-bip-text hover:bg-bip-page disabled:opacity-50"
         >
           {busy === "read" ? <Loader2 className="inline h-3 w-3 animate-spin" /> : null} Read it now

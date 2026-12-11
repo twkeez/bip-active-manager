@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdminRole } from "@/lib/auth/guard";
 import { loadSheetRoster } from "@/lib/basecamp/sheet-roster";
+import { recordSheetIssuesSafely } from "@/lib/clients/sheet-issues";
 import { describeTrackingIssues } from "@/lib/clients/tracking-sheet";
 import {
   ALERT_PEOPLE_SETTING,
@@ -16,7 +17,8 @@ export const maxDuration = 300;
 /**
  * The Team page's tracking sheet controls (admins only):
  *
- *   read        read the sheet from Google now and store the copy; changes no client
+ *   read        read the sheet from Google now and store the copy, then update the
+ *               sheet issues list on Home; changes no client
  *   turn_on     turn copying on and copy the stored copy onto clients now
  *   turn_off    stop copying; clients keep what they have
  *   alert_people  who gets "This looks wrong" emails ({ ids: string[] })
@@ -42,7 +44,12 @@ export async function POST(req: Request) {
     switch (body.action) {
       case "read": {
         const { imported } = await refreshTrackingSheet(admin, by);
-        return NextResponse.json({ ok: true, imported });
+        // Update the sheet issues list on Home from the copy just read.
+        const roster = await loadSheetRoster(admin);
+        const issues = roster.error
+          ? { opened: 0, closed: 0, problems: [`Sheet issues weren't updated: ${roster.error}`] }
+          : await recordSheetIssuesSafely(admin, roster);
+        return NextResponse.json({ ok: true, imported, issues });
       }
       case "turn_on": {
         const roster = await loadSheetRoster(admin);

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LoadedSheetRoster } from "@/lib/basecamp/sheet-roster";
-import { describeHours, describeServices, describeTrackingIssues, SHEET_FIELD_LABELS, type SheetField } from "@/lib/clients/tracking-sheet";
+import { loadOpenReports, type SheetReport } from "@/lib/clients/sheet-issues";
+import { describeHours, describeServices, describeTrackingIssues } from "@/lib/clients/tracking-sheet";
 import { alertPeopleIds, isCopyingOn, previewServiceSync } from "@/lib/clients/tracking-sheet-sync";
 
 /** What the Team page shows about the tracking sheet. Worked out from stored copies; no Google read. */
@@ -22,17 +23,7 @@ export type TrackingPanelData = {
   }>;
   toFix: string[];
   onboardingNotOnSheet: string[];
-  reports: Array<{
-    id: number;
-    clientName: string;
-    field: string;
-    sheetValue: string;
-    suggested: string | null;
-    note: string | null;
-    by: string | null;
-    createdAt: string;
-    emailError: string | null;
-  }>;
+  reports: SheetReport[];
   alertPeople: string[];
 };
 
@@ -48,18 +39,6 @@ const EMPTY: Omit<TrackingPanelData, "error"> = {
   alertPeople: [],
 };
 
-type ReportRow = {
-  id: number;
-  field: string;
-  sheet_value: string | null;
-  suggested_value: string | null;
-  note: string | null;
-  requested_by_name: string | null;
-  created_at: string;
-  email_error: string | null;
-  clients: { account_name: string } | Array<{ account_name: string }> | null;
-};
-
 export async function loadTrackingPanel(admin: SupabaseClient, roster: LoadedSheetRoster): Promise<TrackingPanelData> {
   // The switches and the reports first: they work even before the first read.
   let copyOn = false;
@@ -70,28 +49,16 @@ export async function loadTrackingPanel(admin: SupabaseClient, roster: LoadedShe
     return { ...EMPTY, error: error instanceof Error ? error.message : "Could not read the tracking sheet settings." };
   }
 
-  const { data: reportRows, error: reportError } = await admin
-    .from("sheet_fix_requests")
-    .select("id, field, sheet_value, suggested_value, note, requested_by_name, created_at, email_error, clients(account_name)")
-    .eq("status", "open")
-    .order("created_at", { ascending: true });
-  const reports = ((reportRows ?? []) as ReportRow[]).map((r) => {
-    const client = Array.isArray(r.clients) ? r.clients[0] : r.clients;
-    return {
-      id: r.id,
-      clientName: client?.account_name ?? "Unknown client",
-      field: SHEET_FIELD_LABELS[r.field as SheetField] ?? r.field,
-      sheetValue: r.sheet_value || "off / none",
-      suggested: r.suggested_value,
-      note: r.note,
-      by: r.requested_by_name,
-      createdAt: r.created_at,
-      emailError: r.email_error,
-    };
-  });
+  let reports: SheetReport[] = [];
+  let reportError: string | null = null;
+  try {
+    reports = await loadOpenReports(admin);
+  } catch (error) {
+    reportError = error instanceof Error ? error.message : "Could not read the reports.";
+  }
 
   const base = { ...EMPTY, copyOn, alertPeople, reports };
-  if (reportError) return { ...base, error: `Could not read the "This looks wrong" reports: ${reportError.message}` };
+  if (reportError) return { ...base, error: reportError };
 
   try {
     const plan = await previewServiceSync(admin, roster);

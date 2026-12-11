@@ -6,6 +6,8 @@ import { ReportStateBadge } from "@/components/reporting/report-state-badge";
 import { waitTone, WAIT_THRESHOLDS } from "@/lib/basecamp/response-report";
 import { predatesReportTracking, REPORT_TRACKING_BEGAN, type HomeSummary, type HomeView as View } from "@/lib/home/home-summary";
 import { monthLabel, STATE_LABELS, type MonthKey } from "@/lib/reporting/monthly";
+import SheetIssuesBox from "@/components/home/sheet-issues-box";
+import type { SheetIssuesBox as SheetIssues } from "@/lib/clients/sheet-issues";
 
 const TZ = "America/New_York";
 
@@ -48,6 +50,8 @@ export default function HomeView({
   month,
   reportLoad,
   monthlyLoad,
+  sheetIssues,
+  sheetLinks,
 }: {
   summary: HomeSummary;
   view: View;
@@ -58,6 +62,9 @@ export default function HomeView({
   month: MonthKey;
   reportLoad: { rosterApplied: boolean; lastSyncedAt: string | null; loadError: string | null };
   monthlyLoad: { error: string | null; warnings: string[]; statesTracked: boolean };
+  /** Only for the sheet keepers; null hides the box. */
+  sheetIssues: SheetIssues | null;
+  sheetLinks: { master: string; tracking: string };
 }) {
   const label = monthLabel(month);
   const mine = view === "mine";
@@ -101,6 +108,8 @@ export default function HomeView({
           clients is empty. Everyone shows every client.
         </p>
       )}
+
+      {sheetIssues && <SheetIssuesBox box={sheetIssues} sheetLinks={sheetLinks} />}
 
       {/* Waiting on us */}
       <section className="space-y-3">

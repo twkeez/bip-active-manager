@@ -6,6 +6,7 @@ import { watchedCronRoute } from "@/lib/job-watch/record";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { describeIssues, syncStrategistsFromSheet, type StrategistSyncResult } from "@/lib/clients/sheet-strategists";
 import { runTrackingStep } from "@/lib/clients/tracking-sheet-sync";
+import { recordSheetIssuesSafely } from "@/lib/clients/sheet-issues";
 
 /**
  * Re-reads Master Sheet 2026 every morning, so the roster the Response Report
@@ -13,7 +14,8 @@ import { runTrackingStep } from "@/lib/clients/tracking-sheet-sync";
  * who can see which client from the sheet's Strategist column
  * (lib/clients/sheet-strategists.ts). Then reads the Marketing Services
  * Tracking sheet once and, when copying is turned on, copies each client's
- * services and hours from it (lib/clients/tracking-sheet-sync.ts). Reports
+ * services and hours from it (lib/clients/tracking-sheet-sync.ts), and updates
+ * the sheet issues list on Home (lib/clients/sheet-issues.ts). Reports
  * anything that leaves the roster incomplete (rows it could not match, a name
  * on two rows) as a problem, so the job watchdog raises it.
  */
@@ -49,6 +51,9 @@ async function handle(request: Request) {
   // Services and hours follow the tracking sheet, read once here.
   const tracking = await runTrackingStep(admin, roster, "daily refresh");
 
+  // Rows either sheet couldn't match go on the sheet keepers' Home list.
+  const sheetIssues = await recordSheetIssuesSafely(admin, roster);
+
   const unsettled = roster.entries.filter((entry) => entry.state !== "ready");
   const problems = [
     ...(duplicates.length ? [`On the sheet twice (only the first row is read): ${duplicates.join(", ")}`] : []),
@@ -68,6 +73,7 @@ async function handle(request: Request) {
     ...(strategists?.failed.length ? [`Could not update who sees: ${strategists.failed.join("; ")}`] : []),
     ...(strategists ? describeIssues(strategists.plan.issues) : []),
     ...tracking.problems,
+    ...sheetIssues.problems,
   ];
   return NextResponse.json(
     {
@@ -84,6 +90,7 @@ async function handle(request: Request) {
         changed: tracking.updated,
         reportsClosed: tracking.flagsClosed,
       },
+      sheetIssues: { opened: sheetIssues.opened, closed: sheetIssues.closed },
       ...(problems.length ? { error: problems.join("; ") } : {}),
     },
     { status: problems.length ? 207 : 200 },

@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadSheetRoster } from "@/lib/basecamp/sheet-roster";
 import { describeIssues, syncStrategistsFromSheet } from "@/lib/clients/sheet-strategists";
 import { runTrackingStep } from "@/lib/clients/tracking-sheet-sync";
+import { recordSheetIssuesSafely } from "@/lib/clients/sheet-issues";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const maxDuration = 300;
@@ -46,9 +47,10 @@ async function updateWhoSees(admin: SupabaseClient, readBy: string | null) {
   const tracking = roster.error
     ? { imported: null, copying: false, updated: 0, flagsClosed: 0, problems: [`The tracking sheet step was skipped: ${roster.error}`] }
     : await runTrackingStep(admin, roster, readBy);
+  const issues = roster.error ? null : await recordSheetIssuesSafely(admin, roster);
   return {
     changed,
-    problems: [...problems, ...tracking.problems],
+    problems: [...problems, ...tracking.problems, ...(issues?.problems ?? [])],
     tracking: { read: tracking.imported, copying: tracking.copying, changed: tracking.updated },
   };
 }
