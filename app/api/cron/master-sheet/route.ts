@@ -5,17 +5,21 @@ import { loadSheetRoster } from "@/lib/basecamp/sheet-roster";
 import { watchedCronRoute } from "@/lib/job-watch/record";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { describeIssues, syncStrategistsFromSheet, type StrategistSyncResult } from "@/lib/clients/sheet-strategists";
+import { runTrackingStep } from "@/lib/clients/tracking-sheet-sync";
 
 /**
  * Re-reads Master Sheet 2026 every morning, so the roster the Response Report
  * answers for follows the sheet without anyone pressing a button, and rewrites
  * who can see which client from the sheet's Strategist column
- * (lib/clients/sheet-strategists.ts). Reports
+ * (lib/clients/sheet-strategists.ts). Then reads the Marketing Services
+ * Tracking sheet once and, when copying is turned on, copies each client's
+ * services and hours from it (lib/clients/tracking-sheet-sync.ts). Reports
  * anything that leaves the roster incomplete (rows it could not match, a name
  * on two rows) as a problem, so the job watchdog raises it.
  */
 
-export const maxDuration = 60;
+// The first copy from the tracking sheet can touch most clients.
+export const maxDuration = 300;
 
 async function handle(request: Request) {
   if (!isAuthorizedCronRequest(request)) return NextResponse.json({ error: "Unauthorized", configured: cronSecretConfigured() }, { status: 401 });
@@ -42,6 +46,9 @@ async function handle(request: Request) {
     strategistError = error instanceof Error ? error.message : "Could not update who sees which client.";
   }
 
+  // Services and hours follow the tracking sheet, read once here.
+  const tracking = await runTrackingStep(admin, roster, "daily refresh");
+
   const unsettled = roster.entries.filter((entry) => entry.state !== "ready");
   const problems = [
     ...(duplicates.length ? [`On the sheet twice (only the first row is read): ${duplicates.join(", ")}`] : []),
@@ -60,6 +67,7 @@ async function handle(request: Request) {
     ...(strategistError ? [`Who sees which client was not updated: ${strategistError}`] : []),
     ...(strategists?.failed.length ? [`Could not update who sees: ${strategists.failed.join("; ")}`] : []),
     ...(strategists ? describeIssues(strategists.plan.issues) : []),
+    ...tracking.problems,
   ];
   return NextResponse.json(
     {
@@ -70,6 +78,12 @@ async function handle(request: Request) {
       strategists: strategists
         ? { changed: strategists.updated, matchedClients: strategists.plan.matchedClients }
         : null,
+      tracking: {
+        read: tracking.imported,
+        copying: tracking.copying,
+        changed: tracking.updated,
+        reportsClosed: tracking.flagsClosed,
+      },
       ...(problems.length ? { error: problems.join("; ") } : {}),
     },
     { status: problems.length ? 207 : 200 },

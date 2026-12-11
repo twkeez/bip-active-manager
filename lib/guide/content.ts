@@ -107,9 +107,11 @@ export const GUIDE: Guide = {
             "Open a client to see their pulse (hours, communication, connections, last report, website stage), plan and tier, onboarding research, and linked accounts",
             "From a client's page, see their reporting, SEO, ads, social and sitemaps",
             "On the Connections tab, set the client's IDs, contact, city, tracked keywords and the ZIP codes the monthly rankings scan checks",
+            "If a client's services or hours look wrong, press This looks wrong under Plan: it emails the people who keep the tracking sheet",
           ],
           notes: [
             "New clients come in through Onboarding.",
+            "Services (SEO, PPC, social media, reviews, blog posts) and package and strategist hours come from the Marketing Services Tracking sheet and can't be edited in the app. They're fixed on the sheet, and the app picks the change up the next morning.",
             "Onboarding research on a client's page is a dated snapshot and doesn't refresh on its own.",
           ],
         },
@@ -295,10 +297,13 @@ export const GUIDE: Guide = {
             "Make a set-password link to send them yourself",
             "Set the name each person goes by in the Master Sheet's Strategist column",
             "See the names to fix (a Strategist name that fits nobody, or two people) and what the next refresh will change",
+            "Under Services and hours, see which clients' services and hours the tracking sheet would change, before and after, and turn copying on or off",
+            "See open This looks wrong reports, mark them fixed or not needed, and choose who gets those emails",
           ],
           notes: [
             "It won't let you remove the last admin.",
             "Who sees which client comes from the Master Sheet's Strategist column, copied every morning and on Refresh in Project Wiring. A strategist sees the clients the sheet names them on (both people on a shared row like Daniel/Tom); admins see everything.",
+            "Services and hours come from the Marketing Services Tracking sheet, read once each morning. A client on neither sheet has its services turned off, unless it's being onboarded. A This looks wrong report closes on its own when the sheet's value changes.",
           ],
         },
         {
