@@ -6,9 +6,11 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadSheetRoster } from "@/lib/basecamp/sheet-roster";
 import { describeIssues, syncStrategistsFromSheet } from "@/lib/clients/sheet-strategists";
+import { runTrackingStep } from "@/lib/clients/tracking-sheet-sync";
+import { recordSheetIssuesSafely } from "@/lib/clients/sheet-issues";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 /**
  * Refresh the master sheet.
@@ -23,24 +25,34 @@ export const maxDuration = 60;
  * sheet" answer.
  *
  * Like the morning job, a refresh also rewrites who sees which client from the
- * sheet's Strategist column (lib/clients/sheet-strategists.ts).
+ * sheet's Strategist column (lib/clients/sheet-strategists.ts), and reads the
+ * tracking sheet, copying services and hours when that is turned on.
  */
 
-/** Runs the strategist update after a refresh and says what happened, in words. */
-async function updateWhoSees(admin: SupabaseClient) {
+/**
+ * Runs the strategist update and the tracking sheet step after a refresh and
+ * says what happened, in words.
+ */
+async function updateWhoSees(admin: SupabaseClient, readBy: string | null) {
   const roster = await loadSheetRoster(admin);
+  let changed = 0;
+  const problems: string[] = [];
   try {
     const result = await syncStrategistsFromSheet(admin, roster);
-    return {
-      changed: result.updated,
-      problems: [...result.failed.map((line) => `Could not update ${line}`), ...describeIssues(result.plan.issues)],
-    };
+    changed = result.updated;
+    problems.push(...result.failed.map((line) => `Could not update ${line}`), ...describeIssues(result.plan.issues));
   } catch (error) {
-    return {
-      changed: 0,
-      problems: [`Who sees which client was not updated: ${error instanceof Error ? error.message : "unknown error"}`],
-    };
+    problems.push(`Who sees which client was not updated: ${error instanceof Error ? error.message : "unknown error"}`);
   }
+  const tracking = roster.error
+    ? { imported: null, copying: false, updated: 0, flagsClosed: 0, problems: [`The tracking sheet step was skipped: ${roster.error}`] }
+    : await runTrackingStep(admin, roster, readBy);
+  const issues = roster.error ? null : await recordSheetIssuesSafely(admin, roster);
+  return {
+    changed,
+    problems: [...problems, ...tracking.problems, ...(issues?.problems ?? [])],
+    tracking: { read: tracking.imported, copying: tracking.copying, changed: tracking.updated },
+  };
 }
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -56,10 +68,10 @@ export async function POST(request: Request) {
   try {
     if (csv) {
       const imported = await replaceMasterSheet(admin, parseMasterSheet(csv), profile.email);
-      return NextResponse.json({ ok: true, imported, source: "upload", duplicates: [], strategists: await updateWhoSees(admin) });
+      return NextResponse.json({ ok: true, imported, source: "upload", duplicates: [], strategists: await updateWhoSees(admin, profile.email) });
     }
     const { imported, duplicates } = await refreshMasterSheetFromDrive(admin, profile.email);
-    return NextResponse.json({ ok: true, imported, source: "drive", duplicates, strategists: await updateWhoSees(admin) });
+    return NextResponse.json({ ok: true, imported, source: "drive", duplicates, strategists: await updateWhoSees(admin, profile.email) });
   } catch (error) {
     const status = error instanceof MasterSheetRefreshError ? error.status : 500;
     return NextResponse.json(

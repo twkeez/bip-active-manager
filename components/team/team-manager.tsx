@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, KeyRound, Loader2, Mail, ShieldCheck, UserPlus } from "lucide-react";
 import type { UserRole } from "@/lib/auth/profile";
 import { SECTION_ACCESS, SECTION_GRANT_KEYS, type SectionGrant } from "@/lib/auth/sections";
+import TrackingSheetPanel from "@/components/team/tracking-sheet-panel";
+import type { TrackingPanelData } from "@/lib/clients/tracking-panel";
 
 export type TeamMember = {
   id: string;
@@ -43,6 +45,7 @@ export default function TeamManager({
   grantsColumn,
   sheetNameColumn,
   preview,
+  tracking,
 }: {
   initialMembers: TeamMember[];
   currentUserId: string;
@@ -51,6 +54,7 @@ export default function TeamManager({
   /** False until the sheet_name migration is applied. */
   sheetNameColumn: boolean;
   preview: SheetPreview;
+  tracking: TrackingPanelData;
 }) {
   const router = useRouter();
   const [members, setMembers] = useState(initialMembers);
@@ -405,6 +409,8 @@ export default function TeamManager({
       </section>
 
       <SheetSection preview={preview} sheetNameColumn={sheetNameColumn} />
+
+      <TrackingSheetPanel tracking={tracking} people={members} />
     </div>
   );
 }

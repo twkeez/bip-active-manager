@@ -2,7 +2,7 @@ import { ACCOUNT_STATUS_MIGRATION, isAccountStatus } from "@/lib/clients/account
 import { profilePatch } from "@/lib/clients/practice-profile";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { syncOnboardingItemsToServices } from "@/lib/clients/onboarding";
+import { SHEET_LOCKED_FIELDS } from "@/lib/clients/tracking-sheet";
 import { changedPlanFields, PLAN_FIELDS } from "@/lib/clients/plan-fields";
 import { isAdmin } from "@/lib/auth/require-admin";
 
@@ -97,17 +97,25 @@ export async function PATCH(
     "zip",
     // marketing_strategist is not editable here: the Master Sheet's Strategist
     // column decides it and the morning refresh rewrites it (2026-12-11).
+    // seo, ppc, smm, blog, orm and the two hours fields are not editable here
+    // either: the Marketing Services Tracking sheet decides them and the
+    // morning job copies them (lib/clients/tracking-sheet.ts, 2026-12-11).
     "tier",
-    "seo",
-    "ppc",
-    "smm",
-    "blog",
-    "orm",
     // The strategist's note on the expectations document. Team members write
     // it, so this route stays open to them; only plan changes are admin-only.
     "expectations_note",
   ] as const;
-  const numericAllowed = ["total_package_hours", "hours_for_strategist"] as const;
+  // Say so rather than drop them quietly.
+  const fromSheet = SHEET_LOCKED_FIELDS.filter((key) => Object.prototype.hasOwnProperty.call(body, key));
+  if (fromSheet.length) {
+    return NextResponse.json(
+      {
+        error: "Services and hours come from the Marketing Services Tracking sheet. Change them there, or use \"This looks wrong\" on the client page.",
+        fields: fromSheet,
+      },
+      { status: 409 },
+    );
+  }
   // is_low_contact: a deliberately quiet account. The Response Report gives it
   // 30 days, not 15, before saying the client has not heard from us.
   const booleanAllowed = ["awaiting_website_launch", "is_low_contact"] as const;
@@ -119,18 +127,6 @@ export async function PATCH(
       patch[key] = typeof value === "string" ? value.trim() || null : null;
     }
   }
-  for (const key of numericAllowed) {
-    if (Object.prototype.hasOwnProperty.call(body, key)) {
-      const value = body[key];
-      if (value == null || (typeof value === "string" && value.trim() === "")) {
-        patch[key] = null;
-      } else {
-        const n = Number(value);
-        patch[key] = Number.isFinite(n) ? n : null;
-      }
-    }
-  }
-
   for (const key of booleanAllowed) {
     if (Object.prototype.hasOwnProperty.call(body, key)) {
       // Accept a real boolean, or the strings a form might send.
@@ -198,15 +194,6 @@ export async function PATCH(
       );
     }
     return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  // If services changed, reconcile the onboarding steps to match immediately.
-  if (["seo", "ppc", "smm", "blog", "orm"].some((k) => k in patch)) {
-    try {
-      await syncOnboardingItemsToServices(supabase, clientId);
-    } catch {
-      // best-effort — the client update already succeeded
-    }
   }
 
   return NextResponse.json({ ok: true, client: data });

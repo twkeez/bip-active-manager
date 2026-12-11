@@ -44,13 +44,15 @@ export const GUIDE: Guide = {
             "Open a client waiting on us, or their last Basecamp message",
             "Open a report that isn't sent yet",
             "In Everyone, see each strategist's numbers side by side",
+            "If you get the sheet emails, see Sheet issues: rows on the Master Sheet or the tracking sheet the morning read couldn't match, and open This looks wrong reports. Mark each one Fixed on the sheet or Not a problem",
           ],
           notes: [
             "The Basecamp numbers are the Response Report's, and the report states are Monthly reports'. Go there for every client, other months and the actions.",
             "The reports shown are for last month, the month reports are written for. It moves on at the start of each month.",
             "Report tracking began November 25, 2026. An October report finished before then shows Not started until it's marked on Monthly reports.",
             "Strategists in the Everyone table are named as in column I of the Master Sheet.",
-            "Home only shows things; nothing is changed or sent from it.",
+            "Home only shows things; nothing is changed or sent from it, except closing a sheet issue.",
+            "Sheet issues show only for the people ticked under Who gets the emails on the Team page. One who can't open Home sees them at the top of Clients.",
           ],
         },
         {
@@ -107,9 +109,11 @@ export const GUIDE: Guide = {
             "Open a client to see their pulse (hours, communication, connections, last report, website stage), plan and tier, onboarding research, and linked accounts",
             "From a client's page, see their reporting, SEO, ads, social and sitemaps",
             "On the Connections tab, set the client's IDs, contact, city, tracked keywords and the ZIP codes the monthly rankings scan checks",
+            "If a client's services or hours look wrong, press This looks wrong under Plan: it emails the people who keep the tracking sheet",
           ],
           notes: [
             "New clients come in through Onboarding.",
+            "Services (SEO, PPC, social media, reviews, blog posts) and package and strategist hours come from the Marketing Services Tracking sheet and can't be edited in the app. They're fixed on the sheet, and the app picks the change up the next morning.",
             "Onboarding research on a client's page is a dated snapshot and doesn't refresh on its own.",
           ],
         },
@@ -295,10 +299,13 @@ export const GUIDE: Guide = {
             "Make a set-password link to send them yourself",
             "Set the name each person goes by in the Master Sheet's Strategist column",
             "See the names to fix (a Strategist name that fits nobody, or two people) and what the next refresh will change",
+            "Under Services and hours, see which clients' services and hours the tracking sheet would change, before and after, and turn copying on or off",
+            "See open This looks wrong reports, mark them fixed or not needed, and choose who gets those emails",
           ],
           notes: [
             "It won't let you remove the last admin.",
             "Who sees which client comes from the Master Sheet's Strategist column, copied every morning and on Refresh in Project Wiring. A strategist sees the clients the sheet names them on (both people on a shared row like Daniel/Tom); admins see everything.",
+            "Services and hours come from the Marketing Services Tracking sheet, read once each morning. A client with no Package on the Master Sheet, or not on it at all, has its services turned off, unless it's being onboarded. A This looks wrong report closes on its own when the sheet's value changes.",
           ],
         },
         {
