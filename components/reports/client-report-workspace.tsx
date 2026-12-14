@@ -589,7 +589,7 @@ function NarrativePanel({
         <p className="text-xs text-gray-800">{windowLabel}</p>
         <p className="mt-1 text-[10px] text-gray-400">
           Google Analytics, Search Console and Google Ads cover this whole period, pulled once after it
-          closed, compared with {comparisonLabel}. Social, rankings and reviews show their latest reading.
+          closed, compared with {comparisonLabel}. Social covers the same month or quarter. Rankings and reviews show their latest reading.
         </p>
       </div>
 

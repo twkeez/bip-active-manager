@@ -233,7 +233,7 @@ export default function MonthStatusBar({
           </ul>
         )}
         <p className="mt-1">
-          Social, rankings and reviews show their latest reading, dated on the report. Sending the Client Snapshot
+          Social covers the same month or quarter. Rankings and reviews show their latest reading, dated on the report. Sending the Client Snapshot
           email marks the report sent on its own.
         </p>
       </div>
