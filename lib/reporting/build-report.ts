@@ -1,6 +1,11 @@
 import { formatDateRange, websiteLabel } from "@/lib/reporting/format";
 import { blogPostTitle, mergePagesByAddress, sumSearchRows, type SearchTotals } from "@/lib/reporting/search-totals";
-import { buildSocialByPlatform } from "@/lib/reporting/social-metrics";
+import {
+  buildSocialByPlatform,
+  socialPeriodTotals,
+  type SocialPeriodSummary,
+  type SocialPeriodTotal,
+} from "@/lib/reporting/social-metrics";
 import type {
   AdsSnapshot,
   MetaAdsSnapshot,
@@ -126,7 +131,7 @@ export function buildWeeklyPerformanceRows(params: {
     ? params.keywordRows.reduce((sum, row) => sum + row.previous_clicks, 0)
     : null;
   const searchRow: WeeklyPerfRow = {
-    label: "Search Clicks (Top Tracked Keywords, 28 days)",
+    label: "Search Clicks (Top Tracked Keywords)",
     category: "channel",
     current: keywordCurrent,
     previous: keywordPrevious,
@@ -331,6 +336,12 @@ export function buildReportingKpis(params: {
   gscSnapshotUpdatedAt: string | null;
   socialDailyRows: SocialDailySnapshot[];
   socialPeriodReach?: Array<{ platform: string; reach: number }>;
+  /**
+   * The client report's social numbers for its own period (month or
+   * quarter). When given, the social cards show that period, not the last
+   * 30 days, and socialPostCount must count that period's posts.
+   */
+  socialPeriod?: SocialPeriodSummary | null;
   socialPostCount: number;
   socialConnected: boolean;
   crawlIssueCount: number;
@@ -341,6 +352,11 @@ export function buildReportingKpis(params: {
   gbpReviews: GbpReviewRow[];
   lighthouseFetchedAt: string | null;
   crawlUpdatedAt: string | null;
+  /**
+   * The stored period the Google Ads, Search Console and Analytics numbers
+   * cover ("November 2026"). Their cards then say that period, not "30d".
+   */
+  periodLabel?: string;
 }): ReportingKpiCard[] {
   const adsTotals = params.adsSnapshot?.totals;
   const metaAdsTotals = params.metaAdsSnapshot?.totals;
@@ -378,6 +394,7 @@ export function buildReportingKpis(params: {
     0,
   );
   const socialImpressions = socialWindow.reduce((sum, row) => sum + (row.impressions ?? 0), 0);
+  const periodSocial = params.socialPeriod ? socialPeriodTotals(params.socialPeriod) : null;
   const seoOpenCount = params.crawlIssueCount + params.technicalFindingCount;
   const seoCriticalCount = params.technicalCriticalCount ?? 0;
   const gscCritical = params.gscSignals.filter((signal) => signal.severity === "critical").length;
@@ -708,7 +725,7 @@ export function buildReportingKpis(params: {
       updated_at: params.gbpSnapshot?.updated_at ?? null,
     },
   };
-  return REPORTING_METRIC_REGISTRY.map((item) => {
+  const cards = REPORTING_METRIC_REGISTRY.map((item) => {
     const metric = byId[item.id];
     return {
       id: item.id,
@@ -719,7 +736,76 @@ export function buildReportingKpis(params: {
       updated_at: metric?.updated_at ?? null,
     };
   });
+  const periodLabel = params.periodLabel;
+  const withSocial = periodSocial && params.socialConnected
+    ? cards.map((card) => socialPeriodCard(card, periodSocial, params.socialPostCount, periodLabel ?? "the report period"))
+    : cards;
+  if (!periodLabel) return withSocial;
+  return withSocial.map((card) => {
+    if (!STORED_PERIOD_SOURCES.has(card.source) || NIGHTLY_ONLY_CARDS.has(card.id)) return card;
+    const window = /\s*(in|over|for|from) (the )?(current|latest)( 30-day)?( synced| sync)?( Google Ads)? (snapshot|window|range)\.?$/;
+    return {
+      ...card,
+      label: card.label.replace(/\s*\(30d\)$/, ""),
+      definition: window.test(card.definition)
+        ? card.definition.replace(window, ` for ${periodLabel}.`)
+        : `${card.definition} Covers ${periodLabel}.`,
+    };
+  });
 }
+
+/**
+ * A social card with the report period's number (Dec 14 2026). Reach has no
+ * period number (Facebook gives none; Instagram's is a rolling 30 days), so
+ * its card is left as is and the client report hides it.
+ */
+function socialPeriodCard(
+  card: ReportingKpiCard,
+  totals: ReturnType<typeof socialPeriodTotals>,
+  postCount: number,
+  periodLabel: string,
+): ReportingKpiCard {
+  const name = (p: string) => (p === "facebook" ? "Facebook" : "Instagram");
+  const set = (label: string, total: SocialPeriodTotal | null, value: string | null, definition: string): ReportingKpiCard => {
+    // A total missing a platform says so, so it doesn't read as complete.
+    const note =
+      total && total.value != null && total.missing.length > 0
+        ? ` ${total.missing.map(name).join(" and ")} has none stored, so this is ${name(
+            ["facebook", "instagram"].find((p) => !total.missing.includes(p as "facebook" | "instagram")) ?? "facebook",
+          )} only.`
+        : "";
+    return {
+      ...card,
+      label,
+      value: value ?? (total?.value == null ? "Not available" : total.value.toLocaleString()),
+      definition: `${definition} for ${periodLabel}.${note}`,
+    };
+  };
+  switch (card.id) {
+    case "social-engagement":
+      return set("Social engagement", totals.engagement, null, "Facebook and Instagram engagement added up");
+    case "social-link-clicks-30d":
+      return set("Social Link Clicks", totals.linkClicks, null, "Link clicks from social insights added up");
+    case "social-follows-30d":
+      return set(
+        "Social Follows",
+        totals.newFollowers,
+        null,
+        "Followers gained (Facebook: follower total at the end minus at the start; Instagram: daily new followers added up)",
+      );
+    case "social-impressions-30d":
+      return set("Social Impressions", totals.impressions, null, "Social impressions added up");
+    case "social-posts-tracked":
+      return set("Social Posts", null, String(postCount), "Social posts published");
+    default:
+      return card;
+  }
+}
+
+/** KPI sources whose numbers come from the stored period in a client report. */
+const STORED_PERIOD_SOURCES = new Set<string>(["ads", "ga4", "search_console"]);
+/** Cards of those sources that still read the nightly sync (alerts, not period numbers). */
+const NIGHTLY_ONLY_CARDS = new Set<string>(["gsc-critical"]);
 
 export function buildReportingFreshness(params: {
   adsUpdatedAt: string | null;
@@ -956,16 +1042,9 @@ function buildGa4ChannelBlock(params: {
     toPeriodMetric("Users", gaNum(t.users), gaNum(prev?.users)),
     toPeriodMetric("New Users", gaNum(t.new_users), gaNum(prev?.new_users)),
     toPeriodMetric("Engagement Rate", rate(t.engagement_rate), rate(prev?.engagement_rate), "%"),
-    toPeriodMetric(
-      "Avg Engagement Time",
-      gaNum(t.avg_engagement_time_seconds) == null ? null : Math.round(t.avg_engagement_time_seconds),
-      gaNum(prev?.avg_engagement_time_seconds) == null ? null : Math.round(prev!.avg_engagement_time_seconds),
-      "s",
-    ),
     toPeriodMetric("Conversions", gaNum(t.conversions), gaNum(prev?.conversions)),
     toPeriodMetric("Engaged Sessions", gaNum(t.engaged_sessions), gaNum(prev?.engaged_sessions)),
     toPeriodMetric("Bounce Rate", rate(t.bounce_rate), rate(prev?.bounce_rate), "%"),
-    toPeriodMetric("Conversion Rate", rate(t.session_key_event_rate), rate(prev?.session_key_event_rate), "%"),
     toPeriodMetric(
       "Avg Session Duration",
       gaNum(t.avg_session_duration_seconds) == null ? null : Math.round(t.avg_session_duration_seconds!),
@@ -993,7 +1072,6 @@ function buildGa4ChannelBlock(params: {
       pagePath: row.page_path,
       sessions: gaNum(row.sessions) ?? 0,
       engagementRate: gaNum(row.engagement_rate) ?? 0,
-      avgEngagementTimeSeconds: gaNum(row.avg_engagement_time_seconds) ?? 0,
     })),
     // Pass-through breakdowns for the new toggleable report sections.
     conversionsByEvent: snapshot.conversions_by_event ?? [],
@@ -1062,36 +1140,8 @@ function buildAdsChannelBlock(params: {
         safeN(prev?.conversion_rate) != null ? (prev!.conversion_rate as number) * 100 : null,
         "%",
       ),
-      toPeriodMetric(
-        "Impression Share",
-        safeN(totals.search_impression_share) != null ? (totals.search_impression_share as number) * 100 : null,
-        safeN(prev?.search_impression_share) != null ? (prev!.search_impression_share as number) * 100 : null,
-        "%",
-      ),
-      toPeriodMetric(
-        "Top Impression Share",
-        safeN(totals.search_top_impression_share) != null ? (totals.search_top_impression_share as number) * 100 : null,
-        safeN(prev?.search_top_impression_share) != null ? (prev!.search_top_impression_share as number) * 100 : null,
-        "%",
-      ),
-      toPeriodMetric(
-        "Abs. Top IS",
-        safeN(totals.search_absolute_top_impression_share) != null ? (totals.search_absolute_top_impression_share as number) * 100 : null,
-        safeN(prev?.search_absolute_top_impression_share) != null ? (prev!.search_absolute_top_impression_share as number) * 100 : null,
-        "%",
-      ),
-      toPeriodMetric(
-        "Lost IS (Rank)",
-        safeN(totals.search_rank_lost_impression_share) != null ? (totals.search_rank_lost_impression_share as number) * 100 : null,
-        safeN(prev?.search_rank_lost_impression_share) != null ? (prev!.search_rank_lost_impression_share as number) * 100 : null,
-        "%",
-      ),
-      toPeriodMetric(
-        "Lost IS (Budget)",
-        safeN(totals.search_budget_lost_impression_share) != null ? (totals.search_budget_lost_impression_share as number) * 100 : null,
-        safeN(prev?.search_budget_lost_impression_share) != null ? (prev!.search_budget_lost_impression_share as number) * 100 : null,
-        "%",
-      ),
+      // Impression share (and lost share) is kept in the stored pull but left off
+      // the client report: Tom wants it for an internal strategist view only.
     ],
   };
 }
@@ -1204,9 +1254,12 @@ type KeywordMetricInput = {
   clicks: number;
   impressions: number;
   position: number;
-  /** Which 28-day period the row belongs to (see lib/reporting/keyword-periods.ts). */
+  /** Whether the row is the report's period or the one before it. */
   period: "current" | "previous";
 };
+
+/** What the keyword trend calls the two periods: "November 2026" and "October 2026". */
+type PeriodNames = { current: string; previous: string };
 
 /**
  * One row per tracked keyword: its current 28-day numbers against the 28 days
@@ -1217,7 +1270,9 @@ type KeywordMetricInput = {
 function buildKeywordRows(params: {
   managedKeywords: ManagedKeyword[];
   gscQueryMetrics: KeywordMetricInput[];
+  periodNames?: PeriodNames;
 }): ReportKeywordRow[] {
+  const names = params.periodNames ?? { current: "This period", previous: "Previous period" };
   const byKey = new Map<string, { current?: KeywordMetricInput; previous?: KeywordMetricInput }>();
   for (const row of params.gscQueryMetrics) {
     const key = row.query.trim().toLowerCase();
@@ -1237,10 +1292,10 @@ function buildKeywordRows(params: {
         currentPosition == null || previousPosition == null ? null : currentPosition - previousPosition;
       const trend: ReportKeywordTrendPoint[] = [
         ...(current
-          ? [{ snapshotLabel: "Last 28 days", clicks: current.clicks, impressions: current.impressions, position: currentPosition }]
+          ? [{ snapshotLabel: names.current, clicks: current.clicks, impressions: current.impressions, position: currentPosition }]
           : []),
         ...(previous
-          ? [{ snapshotLabel: "Previous 28 days", clicks: previous.clicks, impressions: previous.impressions, position: previousPosition }]
+          ? [{ snapshotLabel: names.previous, clicks: previous.clicks, impressions: previous.impressions, position: previousPosition }]
           : []),
       ];
       return {
@@ -1261,6 +1316,7 @@ function buildKeywordRows(params: {
 export function buildKeywordSection(params: {
   managedKeywords: ManagedKeyword[];
   gscQueryMetrics: KeywordMetricInput[];
+  periodNames?: PeriodNames;
 }): ReportKeywordSection {
   const rows = buildKeywordRows(params);
   const dropped = rows.filter((row) => row.droppedBy3Plus).length;
@@ -1278,6 +1334,10 @@ export function buildClientReportModel(params: {
   client: ClientRow;
   generatedAt: string;
   reportingWindowLabel: string;
+  /** What the numbers are compared with: "October 2026". */
+  comparisonLabel?: string;
+  /** When the sections that are not stored per period were last read. */
+  latestAsOf?: { rankings: string | null; gbp: string | null };
   urgencyScore: number;
   kpis: ReportingKpiCard[];
   alerts: ReportingAlertItem[];
@@ -1286,6 +1346,8 @@ export function buildClientReportModel(params: {
   keywordRows: KeywordHealthRow[];
   socialDailyRows: SocialDailySnapshot[];
   socialPeriodReach?: Array<{ platform: string; reach: number }>;
+  /** The report period's social numbers (see load-report). */
+  socialPeriod?: SocialPeriodSummary | null;
   organicRanks?: Array<{ keyword: string; position: number | null; delta: number | null; url: string | null; topDomain: string | null }>;
   adsSnapshot: AdsSnapshot | null;
   metaAdsSnapshot?: MetaAdsSnapshot | null;
@@ -1394,6 +1456,9 @@ export function buildClientReportModel(params: {
   const keywords = buildKeywordSection({
     managedKeywords: params.managedKeywords ?? [],
     gscQueryMetrics: params.gscQueryMetrics ?? [],
+    periodNames: params.comparisonLabel
+      ? { current: params.reportingWindowLabel, previous: params.comparisonLabel }
+      : undefined,
   });
   // Split top pages into non-blog (Search Traffic) and blog (Blog Performance),
   // each a proper top-10 from the full metrics, so blog pages don't crowd out
@@ -1469,9 +1534,11 @@ export function buildClientReportModel(params: {
       })
     : params.kpis;
 
+  // With a report period, socialPostSnapshots are already that period's posts
+  // (load-report). Otherwise the last 30 days.
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const topSocialPosts = (params.socialPostSnapshots ?? [])
-    .filter((p) => p.published_at && p.published_at >= cutoff)
+    .filter((p) => p.published_at && (params.socialPeriod ? true : p.published_at >= cutoff))
     .sort((a, b) => (b.impressions ?? 0) - (a.impressions ?? 0))
     .slice(0, 6);
 
@@ -1479,6 +1546,8 @@ export function buildClientReportModel(params: {
     client: params.client,
     generatedAt: params.generatedAt,
     reportingWindowLabel: params.reportingWindowLabel,
+    comparisonLabel: params.comparisonLabel ?? "the period before",
+    latestAsOf: params.latestAsOf ?? { rankings: null, gbp: null },
     urgencyScore: params.urgencyScore,
     executiveSummary: {
       overallDeltaPercent,
@@ -1493,6 +1562,7 @@ export function buildClientReportModel(params: {
     keywordRows: params.keywordRows,
     socialDailyRows: params.socialDailyRows,
     socialPeriodReach: params.socialPeriodReach ?? [],
+    socialPeriod: params.socialPeriod ?? null,
     organicRanks: params.organicRanks ?? [],
     topSocialPosts,
     adsSnapshot: params.adsSnapshot,

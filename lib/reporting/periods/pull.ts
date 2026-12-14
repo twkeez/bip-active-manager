@@ -65,11 +65,42 @@ export function eligibleSources(client: PullClient): ReportSource[] {
 }
 
 type SourceStatus = "completed" | "partial" | "failed" | "blocked";
-type ExistingSource = { id: number; period_id: number; source: ReportSource; status: SourceStatus; attempts: number };
+type ExistingSource = {
+  id: number;
+  period_id: number;
+  source: ReportSource;
+  status: SourceStatus;
+  attempts: number;
+  /** The stored data's version (data->version); null before versions were kept. */
+  version?: number | null;
+};
+
+/**
+ * Google Ads data version. 2 (Dec 14 2026): also kept auction insights and
+ * keyword quality. 3 (Dec 14 2026): auction insights are no longer asked for,
+ * because Google refuses them for every account (Tom: "Yes, drop it"). 4 (Dec
+ * 14 2026): call details are read by the call's start time, as Google refused
+ * the date filter. An Ads pull stored under an older version, complete or
+ * not, is pulled once more.
+ */
+export const ADS_DATA_VERSION = 4;
+
+/** Whether an Ads pull is from before the current data version and should be pulled again. */
+export function needsUpgrade(
+  existing: Pick<ExistingSource, "status" | "attempts" | "source" | "version"> | undefined,
+): boolean {
+  if (!existing || existing.source !== "google_ads") return false;
+  if (existing.status !== "completed" && existing.status !== "partial") return false;
+  // Bounded: an upgrade that keeps failing stops after MAX_ATTEMPTS more tries.
+  return Number(existing.version ?? 1) < ADS_DATA_VERSION && existing.attempts < MAX_ATTEMPTS * 2;
+}
 
 /** Whether a stored pull should be tried (again) this morning. */
-export function needsPull(existing: Pick<ExistingSource, "status" | "attempts"> | undefined): boolean {
+export function needsPull(
+  existing: Pick<ExistingSource, "status" | "attempts" | "source" | "version"> | undefined,
+): boolean {
   if (!existing) return true;
+  if (needsUpgrade(existing)) return true;
   if (existing.status === "completed" || existing.status === "blocked") return false;
   return existing.attempts < MAX_ATTEMPTS;
 }
@@ -138,7 +169,7 @@ async function pullSearchConsole(client: PullClient, period: ReportPeriod): Prom
 
 async function pullGoogleAds(client: PullClient, period: ReportPeriod): Promise<PullOutcome> {
   const customerId = normalizeCustomerId(client.ads_customer_id ?? "");
-  const sync = await runGoogleAdsSync(customerId, period.start, period.end);
+  const sync = await runGoogleAdsSync(customerId, period.start, period.end, { auctionInsights: false });
   const partial = describePartErrors(sync.partErrors);
   return {
     status: partial ? "partial" : "completed",
@@ -147,8 +178,10 @@ async function pullGoogleAds(client: PullClient, period: ReportPeriod): Promise<
     data: {
       startDate: sync.startDate,
       endDate: sync.endDate,
+      version: ADS_DATA_VERSION,
       totals: sync.totals,
       campaigns: sync.campaigns,
+      keywordQuality: sync.keywordQuality,
       calls: sync.calls,
       // Google keeps crediting conversions to the day of the click, so these
       // are as of the moment they were pulled (pulled_at).
@@ -172,7 +205,16 @@ export type ReportPeriodPullSummary = ClientSyncSummary & {
 
 export async function runReportPeriodPull(
   admin: SupabaseClient,
-  { startedAt = Date.now(), today = todayEastern() }: { startedAt?: number; today?: string } = {},
+  {
+    startedAt = Date.now(),
+    today = todayEastern(),
+    onlySources,
+  }: {
+    startedAt?: number;
+    today?: string;
+    /** Pull only these sources (an admin's pull of Google Ads alone); all when left out. */
+    onlySources?: readonly ReportSource[];
+  } = {},
 ): Promise<ReportPeriodPullSummary> {
   const periods = periodsDue(today);
   const { data: clientRows, error: clientsError } = await admin
@@ -214,7 +256,7 @@ export async function runReportPeriodPull(
     (from, to) =>
       admin
         .from("report_period_sources")
-        .select("id, period_id, source, status, attempts")
+        .select("id, period_id, source, status, attempts, version:data->version")
         .gte("pulled_at", `${oldestStart}T00:00:00Z`)
         .order("id", { ascending: true })
         .range(from, to),
@@ -232,6 +274,7 @@ export async function runReportPeriodPull(
       const header = headerFor(client.id, period);
       if (!header) continue;
       for (const source of sources) {
+        if (onlySources && !onlySources.includes(source)) continue;
         if (needsPull(stored.get(existingKey(header.id, source)))) {
           work.push({ client, period, periodId: header.id, source });
         }
@@ -246,8 +289,25 @@ export async function runReportPeriodPull(
       const name = `${item.client.account_name} · ${item.period.label} · ${SOURCE_LABEL[item.source]}`;
       const before = stored.get(existingKey(item.periodId, item.source));
       const attempts = (before?.attempts ?? 0) + 1;
+      // A complete pull being pulled again only to add newer parts: it is
+      // never replaced by anything less than complete.
+      const upgrading = before?.status === "completed";
       try {
         const outcome = await pull(item.source, item.client, item.period, admin);
+        if (upgrading && outcome.status !== "completed") {
+          const { error: keepError } = await admin
+            .from("report_period_sources")
+            .update({ attempts, error: `Pulled again to add newer parts, but: ${outcome.error ?? "incomplete"}`.slice(0, 1000) })
+            .eq("period_id", item.periodId)
+            .eq("source", item.source);
+          stored.set(existingKey(item.periodId, item.source), { ...before!, attempts });
+          return {
+            clientId: item.client.id,
+            accountName: name,
+            status: "failed",
+            error: `Kept the earlier complete pull. ${(outcome.error ?? "").slice(0, 150)}${keepError ? ` (and could not be recorded: ${keepError.message})` : ""}`,
+          };
+        }
         const { error } = await admin.from("report_period_sources").upsert(
           {
             period_id: item.periodId,
@@ -269,6 +329,7 @@ export async function runReportPeriodPull(
           source: item.source,
           status: outcome.status,
           attempts,
+          version: item.source === "google_ads" ? ADS_DATA_VERSION : null,
         });
         if (outcome.status === "partial") {
           return { clientId: item.client.id, accountName: name, status: "failed", error: (outcome.error ?? "").slice(0, 200) };
@@ -276,7 +337,8 @@ export async function runReportPeriodPull(
         return { clientId: item.client.id, accountName: name, status: "ok" };
       } catch (pullError) {
         const message = (pullError instanceof Error ? pullError.message : "Pull failed").replace(/\s+/g, " ");
-        const status: SourceStatus = isBlocked(message) ? "blocked" : "failed";
+        // An upgrade that fails keeps the earlier complete pull as it was.
+        const status: SourceStatus = upgrading ? "completed" : isBlocked(message) ? "blocked" : "failed";
         // A failed retry keeps whatever an earlier partial pull stored.
         const record = before
           ? admin
@@ -299,12 +361,13 @@ export async function runReportPeriodPull(
           source: item.source,
           status,
           attempts,
+          version: before?.version ?? null,
         });
         return {
           clientId: item.client.id,
           accountName: name,
-          status,
-          error: `${message.slice(0, 180)}${recordError ? ` (and could not be recorded: ${recordError.message})` : ""}`,
+          status: status === "completed" ? "failed" : status,
+          error: `${upgrading ? "Kept the earlier complete pull. " : ""}${message.slice(0, 180)}${recordError ? ` (and could not be recorded: ${recordError.message})` : ""}`,
         };
       }
     },

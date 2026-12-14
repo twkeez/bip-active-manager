@@ -6,6 +6,7 @@ import ClientReportWorkspace from "@/components/reports/client-report-workspace"
 import { createClient } from "@/lib/supabase/server";
 import type { ReportDraft } from "@/lib/reporting/draft-types";
 import { loadReportForClient } from "@/lib/reporting/load-report";
+import { describeStoredSources } from "@/lib/reporting/periods/stored-report";
 import MonthStatusBar, { type MonthStatus } from "@/components/reporting/month-status-bar";
 import { loadMonthSummary } from "@/lib/reporting/month-summary";
 import {
@@ -17,7 +18,7 @@ import {
 } from "@/lib/reporting/monthly";
 
 type Params = Promise<{ clientId: string }>;
-type SearchParams = Promise<{ range?: string; back?: string; month?: string }>;
+type SearchParams = Promise<{ back?: string; month?: string }>;
 
 export default async function ReportClientPage({
   params,
@@ -27,7 +28,7 @@ export default async function ReportClientPage({
   searchParams: SearchParams;
 }) {
   const { clientId } = await params;
-  const { range, back, month: requestedMonth } = await searchParams;
+  const { back, month: requestedMonth } = await searchParams;
   const id = Number(clientId);
   if (!Number.isInteger(id) || id <= 0) notFound();
 
@@ -38,10 +39,10 @@ export default async function ReportClientPage({
   if (!user) redirect("/login");
 
   const { result: loaded, truncated } = await withIntegrityScope(() =>
-    loadReportForClient(supabase, user.id, id, range),
+    loadReportForClient(supabase, user.id, id, requestedMonth),
   );
   if (!loaded) notFound();
-  const { report, config: layoutConfig, managedKeywords, workspace } = loaded;
+  const { report, config: layoutConfig, managedKeywords, workspace, stored, cadence } = loaded;
 
   const { data: draftRow } = await supabase
     .from("report_drafts")
@@ -85,7 +86,21 @@ export default async function ReportClientPage({
   return (
     <>
       {truncated.length > 0 && <ExportBlocked what="report" truncated={truncated} variant="notice" />}
-      <MonthStatusBar clientId={id} month={month} status={monthStatus} tracked={monthTracked} problem={monthProblem} />
+      <MonthStatusBar
+        clientId={id}
+        month={month}
+        status={monthStatus}
+        tracked={monthTracked}
+        problem={monthProblem}
+        numbers={{
+          cadence,
+          title: stored.title,
+          ready: stored.ready,
+          line: describeStoredSources(stored),
+          problems: stored.problems,
+          notes: stored.notes,
+        }}
+      />
       <ClientReportWorkspace
         report={report}
         clientId={id}

@@ -5,7 +5,11 @@ import { geographyNote, reportGeography } from "@/lib/reporting/geography";
 import type { ReportDraft } from "@/lib/reporting/draft-types";
 import { METRIC_LABELS, type ReportConfig } from "@/lib/reporting/report-config-types";
 import type { ReportPeriodMetric, ReportRecommendationItem } from "@/lib/reporting/types";
-import { buildSocialByPlatform, type PlatformSocial } from "@/lib/reporting/social-metrics";
+import {
+  buildSocialByPlatform,
+  type PlatformSocial,
+  type SocialPeriodPlatform,
+} from "@/lib/reporting/social-metrics";
 import { channelColor } from "@/lib/reporting/channel-colors";
 
 const adsLabelToKey: Record<string, string> = Object.fromEntries(
@@ -28,7 +32,12 @@ const C_ADS      = "#059669";
 const C_META_ADS = "#1877F2"; // Meta blue
 const C_SOCIAL   = "#7B35B0";
 
+/** "Dec 12, 2026": when a section that isn't stored per period was last read. */
+const asOfDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+
 // ── GA4 breakdown helpers (inline-styled for html2canvas/PDF safety) ──────────
+
 function Ga4TableSection({
   title, subtitle, headers, rows, note,
 }: {
@@ -84,7 +93,7 @@ function Ga4TrendChart({ points }: { points: Array<{ date: string; sessions: num
   const area = `${line} L ${xy[xy.length - 1][0].toFixed(1)} ${h - pad} L ${xy[0][0].toFixed(1)} ${h - pad} Z`;
   return (
     <section style={{ breakInside: "avoid" }} className="mb-7">
-      <SectionLabel title="Website Sessions — 30-day trend" color={C_SEARCH} />
+      <SectionLabel title="Website Sessions — day by day" color={C_SEARCH} />
       <div className="rounded-2xl p-4" style={{ border: "1px solid #e5e7eb" }}>
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" style={{ display: "block" }}>
           <path d={area} fill={`${C_SEARCH}14`} stroke="none" />
@@ -231,6 +240,25 @@ function PlatformBadge({ platform }: { platform: string }) {
   );
 }
 
+// Tiles for one platform in the report period. No reach: Facebook gives none
+// and Instagram's is a rolling 30 days, not the month (Dec 14 2026).
+function periodPlatformTiles(p: SocialPeriodPlatform): Array<{ label: string; display: string; muted?: boolean }> {
+  const tiles: Array<{ label: string; display: string; muted?: boolean }> = [];
+  tiles.push(
+    p.engagement != null
+      ? { label: "Engagements", display: p.engagement.toLocaleString() }
+      : { label: "Engagements", display: "Not available", muted: true },
+  );
+  if (p.impressions != null) tiles.push({ label: "Impressions", display: p.impressions.toLocaleString() });
+  if (p.linkClicks > 0) tiles.push({ label: "Link clicks", display: p.linkClicks.toLocaleString() });
+  tiles.push(
+    p.newFollowers != null
+      ? { label: "New followers", display: p.newFollowers.toLocaleString() }
+      : { label: "New followers", display: "Not available", muted: true },
+  );
+  return tiles;
+}
+
 // Tiles shown for one platform's social block. Facebook reach is unavailable
 // from Meta's API, so it's shown as a muted "Not available" rather than omitted.
 function platformTiles(p: PlatformSocial): Array<{ label: string; display: string; muted?: boolean }> {
@@ -352,8 +380,15 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
   const hasGscTopPages  = report.gscTopPages.length > 0;
   const gscMaxClicks    = Math.max(...report.gscTopPages.map((p) => p.clicks), 1);
 
-  const socialByPlatform = buildSocialByPlatform(report.socialDailyRows, report.socialPeriodReach);
-  const hasSocialData = socialByPlatform.length > 0;
+  // The report period's numbers; the rolling 30 days only outside a report period.
+  const socialBlocks: Array<{ platform: PlatformSocial["platform"]; tiles: ReturnType<typeof platformTiles> }> =
+    report.socialPeriod
+      ? report.socialPeriod.platforms.map((p) => ({ platform: p.platform, tiles: periodPlatformTiles(p) }))
+      : buildSocialByPlatform(report.socialDailyRows, report.socialPeriodReach).map((p) => ({
+          platform: p.platform,
+          tiles: platformTiles(p),
+        }));
+  const hasSocialData = socialBlocks.length > 0;
 
   const hasAnyData = hasAds || hasGsc || hasGa4 || hasGscTopPages || hasKeywords || hasSocialData;
 
@@ -420,7 +455,7 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
           {!printMode && (
             <div className="no-print mt-6 flex flex-col items-end gap-1.5">
               <a
-                href={`/reports-print/${report.client.id}?range=${report.reportingWindowLabel.includes("7") ? "last7" : "last30"}${month ? `&month=${month}` : ""}`}
+                href={`/reports-print/${report.client.id}${month ? `?month=${month}` : ""}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-lg px-4 py-2 text-sm font-medium transition"
@@ -429,7 +464,7 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
                 Download report (PDF)
               </a>
               <a
-                href={`/api/reports/${report.client.id}/word?range=${report.reportingWindowLabel.includes("7") ? "last7" : "last30"}${month ? `&month=${month}` : ""}`}
+                href={`/api/reports/${report.client.id}/word${month ? `?month=${month}` : ""}`}
                 className="text-xs underline"
                 style={{ color: "rgba(255,255,255,0.7)" }}
               >
@@ -484,7 +519,7 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
         <section>
           <h2 className="text-base font-bold text-gray-900 mb-1">Performance Overview</h2>
           <p className="text-xs text-gray-400 mb-6">
-            Key metrics for the {report.reportingWindowLabel.toLowerCase()} · changes vs the period before
+            Key metrics for {report.reportingWindowLabel} · changes vs {report.comparisonLabel}
           </p>
 
           {/* Organic Search */}
@@ -552,8 +587,7 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
                       <tr style={{ background: "#f9fafb" }}>
                         <th className="px-5 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-gray-400">Top Page</th>
                         <th className="px-3 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-gray-400">Sessions</th>
-                        <th className="px-3 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-gray-400">Engagement</th>
-                        <th className="px-5 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-gray-400">Avg time</th>
+                        <th className="px-5 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-gray-400">Engagement</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -561,8 +595,7 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
                         <tr key={row.pagePath} style={{ borderTop: i === 0 ? "none" : "1px solid #f3f4f6" }}>
                           <td className="px-5 py-2.5 text-gray-700" style={{ maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.pagePath}</td>
                           <td className="px-3 py-2.5 text-right text-gray-700">{row.sessions.toLocaleString()}</td>
-                          <td className="px-3 py-2.5 text-right text-gray-700">{(row.engagementRate * 100).toFixed(1)}%</td>
-                          <td className="px-5 py-2.5 text-right text-gray-700">{Math.floor(row.avgEngagementTimeSeconds / 60)}m {Math.round(row.avgEngagementTimeSeconds % 60)}s</td>
+                          <td className="px-5 py-2.5 text-right text-gray-700">{(row.engagementRate * 100).toFixed(1)}%</td>
                         </tr>
                       ))}
                     </tbody>
@@ -920,7 +953,10 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
       {sectionVisible("keywords") && report.organicRanks.length > 0 && (
         <section style={{ breakInside: "avoid" }}>
           <h2 className="text-base font-bold text-gray-900 mb-1">Organic Search Rankings</h2>
-          <p className="text-xs text-gray-400 mb-4">Live Google organic (blue-link) position at the practice location</p>
+          <p className="text-xs text-gray-400 mb-4">
+            Google organic (blue-link) position at the practice location
+            {report.latestAsOf.rankings ? `, as of the latest check on ${asOfDate(report.latestAsOf.rankings)}` : ""}
+          </p>
           <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid #e5e7eb" }}>
             <table className="w-full border-collapse text-sm">
               <thead>
@@ -966,10 +1002,14 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
       {sectionVisible("social") && hasSocialData && (
         <section>
           <h2 className="text-base font-bold text-gray-900 mb-1">Social Media</h2>
-          <p className="text-xs text-gray-400 mb-4">Last 30 days, by platform</p>
+          <p className="text-xs text-gray-400 mb-4">
+            {report.socialPeriod
+              ? `${report.reportingWindowLabel}, by platform`
+              : `The 30 days up to ${generatedDate}, by platform`}
+          </p>
 
           {/* Per-platform stat blocks */}
-          {socialByPlatform.map((p) => (
+          {socialBlocks.map((p) => (
             <div key={p.platform} className="mb-6" style={{ breakInside: "avoid" }}>
               <div className="mb-2 flex items-center gap-2">
                 <PlatformBadge platform={p.platform} />
@@ -978,7 +1018,7 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
                 </span>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {platformTiles(p).map((tile) => (
+                {p.tiles.map((tile) => (
                   <div
                     key={tile.label}
                     className="rounded-xl bg-white p-4 shadow-sm"
@@ -997,7 +1037,7 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
           {/* Top posts table */}
           {report.topSocialPosts.length > 0 && (
             <div style={{ breakInside: "avoid" }}>
-              <SectionLabel title="Recent top posts" color={C_SOCIAL} />
+              <SectionLabel title={report.socialPeriod ? "Top posts" : "Recent top posts"} color={C_SOCIAL} />
               <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid #e5e7eb" }}>
                 <table className="w-full border-collapse text-sm">
                   <thead>
@@ -1074,7 +1114,10 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
         return (
           <section>
             <h2 className="text-base font-bold text-gray-900 mb-1">Google Business Profile</h2>
-            <p className="text-xs text-gray-400 mb-4">Reviews &amp; local listing metrics</p>
+            <p className="text-xs text-gray-400 mb-4">
+              Reviews &amp; local listing metrics
+              {report.latestAsOf.gbp ? `, as of ${asOfDate(report.latestAsOf.gbp)}` : ""}
+            </p>
 
             <div className="grid gap-3 sm:grid-cols-3 mb-5" style={{ breakInside: "avoid" }}>
               {[

@@ -15,6 +15,7 @@ import {
   type SentVia,
   type StateCounts,
 } from "@/lib/reporting/monthly";
+import { isReportDue, parseCadence, type ReportCadence } from "@/lib/reporting/periods/report-period";
 
 /**
  * The Reporting page's list: every Master Sheet client with a Package that the
@@ -39,6 +40,9 @@ export type MonthlyListRow = {
   stateChangedAt: string | null;
   /** When a Word export or the print view last produced a report, any month. */
   lastExportAt: string | null;
+  cadence: ReportCadence;
+  /** False for a quarterly client outside a quarter's last month: no report is due. */
+  due: boolean;
 };
 
 export type MonthlyList = {
@@ -63,6 +67,7 @@ export type VisibleClient = {
   account_name: string;
   account_status?: string | null;
   last_report_run_at?: string | null;
+  report_cadence?: string | null;
 };
 
 export type StoredMonthRow = {
@@ -102,6 +107,7 @@ export function buildMonthlyList(input: {
     }
     const saved = stored.get(client.id);
     const state = stateOf(saved);
+    const cadence = parseCadence(client.report_cadence);
     rows.push({
       clientId: client.id,
       name: entry.practiceName,
@@ -112,13 +118,17 @@ export function buildMonthlyList(input: {
       sentVia: state === "sent" ? parseSentVia(saved?.sent_via) : [],
       stateChangedAt: state === "not_started" ? null : (saved?.updated_at ?? null),
       lastExportAt: client.last_report_run_at ?? null,
+      cadence,
+      due: isReportDue(input.month, cadence),
     });
   }
 
   rows.sort((a, b) => a.name.localeCompare(b.name));
   return {
     rows,
-    counts: countStates(rows.map((row) => row.state)),
+    // Only reports due this month count; a quarterly client is due in March,
+    // June, September and December.
+    counts: countStates(rows.filter((row) => row.due).map((row) => row.state)),
     formerLeftOff: formerLeftOff.sort((a, b) => a.localeCompare(b)),
     unmatched: unmatched.sort((a, b) => a.localeCompare(b)),
   };
@@ -130,6 +140,15 @@ async function readVisibleClients(supabase: SupabaseClient, warnings: string[]):
       (from, to) => supabase.from("clients").select(columns).order("id").range(from, to),
       "clients",
     );
+  try {
+    return await read("id,account_name,account_status,last_report_run_at,report_cadence");
+  } catch (error) {
+    const message = (error as Error).message;
+    if (!/report_cadence/.test(message)) throw error;
+    warnings.push(
+      "Monthly or quarterly reporting isn't set up in the database yet (bip-control/database-step-reports-step2.sql), so every client is listed as monthly.",
+    );
+  }
   try {
     return await read("id,account_name,account_status,last_report_run_at");
   } catch (error) {

@@ -1,3 +1,4 @@
+import type { SocialPeriodSummary } from "@/lib/reporting/social-metrics";
 import type {
   AdsSnapshot,
   ClientRow,
@@ -51,6 +52,13 @@ export type ClientReportModel = {
   client: ClientRow;
   generatedAt: string;
   reportingWindowLabel: string;
+  /** What the numbers are compared with: "October 2026", or "Q3 2026". */
+  comparisonLabel: string;
+  /**
+   * When sections that are not stored per period were last read: organic
+   * rankings (latest scan) and Google Business Profile. Null when never.
+   */
+  latestAsOf: { rankings: string | null; gbp: string | null };
   urgencyScore: number;
   executiveSummary: {
     overallDeltaPercent: number | null;
@@ -65,6 +73,8 @@ export type ClientReportModel = {
   keywordRows: KeywordHealthRow[];
   socialDailyRows: SocialDailySnapshot[];
   socialPeriodReach: Array<{ platform: string; reach: number }>;
+  /** The report period's social numbers, per platform; null outside the client report. */
+  socialPeriod: SocialPeriodSummary | null;
   organicRanks: Array<{ keyword: string; position: number | null; delta: number | null; url: string | null; topDomain: string | null }>;
   topSocialPosts: SocialPostSnapshot[];
   adsSnapshot: AdsSnapshot | null;
@@ -148,7 +158,6 @@ export type ReportTopPageRow = {
   pagePath: string;
   sessions: number;
   engagementRate: number; // 0–1 fraction
-  avgEngagementTimeSeconds: number;
 };
 
 export type ReportMetaAdsCampaignRow = {

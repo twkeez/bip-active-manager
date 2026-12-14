@@ -82,11 +82,6 @@ export const DEFAULT_REPORT_CONFIG: ReportConfig = {
             conversions_value: false,
             conversion_rate: false,
             roas: false,
-            search_impression_share: false,
-            search_top_impression_share: false,
-            search_absolute_top_impression_share: false,
-            search_rank_lost_impression_share: false,
-            search_budget_lost_impression_share: false,
           },
         },
         {
@@ -118,11 +113,9 @@ export const DEFAULT_REPORT_CONFIG: ReportConfig = {
             users: true,
             new_users: true,
             engagement_rate: true,
-            avg_engagement_time: true,
             conversions: true,
             engaged_sessions: true,
             bounce_rate: true,
-            conversion_rate: true,
             avg_session_duration: false,
             views_per_session: false,
             events_per_session: false,
@@ -179,11 +172,6 @@ export const METRIC_LABELS: Record<string, Record<string, string>> = {
     conversions_value: "Conversion Value",
     conversion_rate: "Conversion Rate",
     roas: "ROAS",
-    search_impression_share: "Impression Share",
-    search_top_impression_share: "Top Impression Share",
-    search_absolute_top_impression_share: "Abs. Top IS",
-    search_rank_lost_impression_share: "Lost IS (Rank)",
-    search_budget_lost_impression_share: "Lost IS (Budget)",
   },
   meta_ads: {
     spend: "Ad Spend",
@@ -205,11 +193,9 @@ export const METRIC_LABELS: Record<string, Record<string, string>> = {
     users: "Users",
     new_users: "New Users",
     engagement_rate: "Engagement Rate",
-    avg_engagement_time: "Avg Engagement Time",
     conversions: "Conversions",
     engaged_sessions: "Engaged Sessions",
     bounce_rate: "Bounce Rate",
-    conversion_rate: "Conversion Rate",
     avg_session_duration: "Avg Session Duration",
     views_per_session: "Views per Session",
     events_per_session: "Events per Session",
@@ -221,6 +207,26 @@ export const METRIC_LABELS: Record<string, Record<string, string>> = {
     link_clicks: "Link Clicks",
     new_followers: "New Followers",
   },
+};
+
+/**
+ * Metrics taken off the client report. A saved config may still hold their
+ * toggles, so merging drops them. Impression share stays in the stored pull
+ * for an internal strategist view (Tom, Dec 14: "These data points don't
+ * belong on the client-facing report"). Average engagement time came off
+ * too (Tom, Dec 14: "I don't think we even need to report engagement time"),
+ * and so did the website conversion rate (Tom, Dec 14: "don't include the
+ * website conversion rate on the report"). The Google Ads conversion rate stays.
+ */
+export const REMOVED_METRICS: Record<string, readonly string[]> = {
+  ga4: ["avg_engagement_time", "conversion_rate"],
+  google_ads: [
+    "search_impression_share",
+    "search_top_impression_share",
+    "search_absolute_top_impression_share",
+    "search_rank_lost_impression_share",
+    "search_budget_lost_impression_share",
+  ],
 };
 
 /**
@@ -245,7 +251,9 @@ export function mergeReportConfig(saved: ReportConfig | null | undefined): Repor
         const exSub = exSubByKey.get(defSub.key);
         if (!exSub) return defSub;
         // Default keys present (so new metrics get a toggle); saved values win.
-        return { ...exSub, metrics: { ...defSub.metrics, ...exSub.metrics } };
+        const metrics: Record<string, boolean> = { ...defSub.metrics, ...exSub.metrics };
+        for (const key of REMOVED_METRICS[defSub.key] ?? []) delete metrics[key];
+        return { ...exSub, metrics };
       });
       sections.push({ ...existing, subsections });
     } else {

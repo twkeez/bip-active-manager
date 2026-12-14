@@ -193,6 +193,21 @@ function topPagesTable(
 }
 
 function socialHtml(report: ClientReportModel): string {
+  if (report.socialPeriod) {
+    // The report period, with no reach (Dec 14 2026): matches the preview.
+    return report.socialPeriod.platforms
+      .map((p) => {
+        const rows: Array<[string, string]> = [
+          ["Engagements", p.engagement != null ? p.engagement.toLocaleString() : "Not available"],
+        ];
+        if (p.impressions != null) rows.push(["Impressions", p.impressions.toLocaleString()]);
+        if (p.linkClicks > 0) rows.push(["Link clicks", p.linkClicks.toLocaleString()]);
+        rows.push(["New followers", p.newFollowers != null ? p.newFollowers.toLocaleString() : "Not available"]);
+        const title = p.platform === "facebook" ? "Facebook" : "Instagram";
+        return `<h3 style="color:${INDIGO_DEEP};font-size:13px;margin:12px 0 4px;">${title}</h3>` + table(["Metric", "Value"], rows);
+      })
+      .join("");
+  }
   const platforms = buildSocialByPlatform(report.socialDailyRows, report.socialPeriodReach);
   if (platforms.length === 0) return "";
   return platforms
@@ -222,11 +237,11 @@ export function renderReportWord(
   const client = report.client;
   const generated = new Date(report.generatedAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
-  const exec = report.executiveSummary;
-  const execBody =
-    (exec.overallDeltaPercent != null
-      ? paragraph(`Overall performance ${exec.overallDeltaPercent >= 0 ? "up" : "down"} ${Math.abs(exec.overallDeltaPercent).toFixed(1)}% vs. the prior period.`)
-      : "") + paragraph(approved?.summary ?? "");
+  // Only the strategist's approved summary. An "Overall performance up X%"
+  // line used to open it: an average of last week's social changes and the
+  // keyword clicks' change, which matched nothing else in the report and
+  // wasn't in the PDF (removed Dec 14 2026, reports step 2).
+  const execBody = paragraph(approved?.summary ?? "");
 
   const kpiBody = table(
     ["Metric", "Value"],
@@ -264,7 +279,7 @@ export function renderReportWord(
       : "");
 
   const keywordBody = table(
-    ["Keyword", "Position", "Change", "Clicks (28 days)"],
+    ["Keyword", "Position", "Change", `Clicks (${report.reportingWindowLabel})`],
     keywords.rows.map((r) => [
       r.keyword,
       r.currentPosition != null ? r.currentPosition.toFixed(1) : "—",

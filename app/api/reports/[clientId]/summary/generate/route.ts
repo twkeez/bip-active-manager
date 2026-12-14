@@ -28,9 +28,10 @@ export async function POST(req: Request, context: { params: Params }) {
   const denied = await rejectUnlessClientVisible(supabase, id);
   if (denied) return denied;
 
-  const range = new URL(req.url).searchParams.get("range") ?? "last30";
+  // The report month the summary is for, so the AI reads that period's numbers.
+  const month = new URL(req.url).searchParams.get("month");
   const { result: loaded, truncated } = await withIntegrityScope(() =>
-    loadReportForClient(supabase, profile.id, id, range),
+    loadReportForClient(supabase, profile.id, id, month),
   );
   if (!loaded) return NextResponse.json({ error: "Client not found" }, { status: 404 });
   // Never let the AI write from numbers built on a read the database cut short.

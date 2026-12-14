@@ -103,11 +103,9 @@ export default function ClientReportWorkspace({
   }
 
   // ── Draft / Narrative ──────────────────────────────────────────────────────
-  // The report's numbers always cover about the last 30 days (Search Console,
-  // Google Ads and GA4 are synced that way), so the window is fixed. Choosing
-  // "Last 6 months" here used to relabel 30-day numbers, in the report and in
-  // the strategist intro.
-  const windowLabel = "Last 30 days";
+  // The stored period the Google numbers cover: "November 2026", or a quarter
+  // for a quarterly client (lib/reporting/periods/stored-report.ts).
+  const windowLabel = report.reportingWindowLabel;
   // The month's summary: only an approved one is shown on the report.
   const [savedSummary, setSavedSummary] = useState<MonthSummary | null>(
     initialSummary.available ? initialSummary.summary : null,
@@ -351,6 +349,7 @@ export default function ClientReportWorkspace({
           {activeTab === "narrative" && (
             <NarrativePanel
               windowLabel={windowLabel}
+              comparisonLabel={report.comparisonLabel}
               summary={
                 <SummaryPanel
                   clientId={clientId}
@@ -561,6 +560,7 @@ function KeywordsPanel({
 
 function NarrativePanel({
   windowLabel,
+  comparisonLabel,
   summary,
   sectionComments,
   visibleSectionKeys,
@@ -570,6 +570,7 @@ function NarrativePanel({
   onSave,
 }: {
   windowLabel: string;
+  comparisonLabel: string;
   summary: React.ReactNode;
   sectionComments: Record<string, string>;
   visibleSectionKeys: string[];
@@ -587,8 +588,8 @@ function NarrativePanel({
         </p>
         <p className="text-xs text-gray-800">{windowLabel}</p>
         <p className="mt-1 text-[10px] text-gray-400">
-          Every channel is synced for about the last 30 days, so the report covers that period.
-          Each channel&apos;s exact dates are on the report.
+          Google Analytics, Search Console and Google Ads cover this whole period, pulled once after it
+          closed, compared with {comparisonLabel}. Social, rankings and reviews show their latest reading.
         </p>
       </div>
 

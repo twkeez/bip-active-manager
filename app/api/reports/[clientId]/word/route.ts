@@ -21,9 +21,9 @@ export async function GET(request: Request, context: { params: Promise<{ clientI
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const range = new URL(request.url).searchParams.get("range") ?? "last30";
+  const requestedMonth = new URL(request.url).searchParams.get("month");
   const { result: loaded, truncated } = await withIntegrityScope(() =>
-    loadReportForClient(supabase, user.id, clientId, range),
+    loadReportForClient(supabase, user.id, clientId, requestedMonth),
   );
   if (!loaded) return NextResponse.json({ error: "Client not found" }, { status: 404 });
   // Never export numbers built on a read the database cut short.
@@ -33,7 +33,7 @@ export async function GET(request: Request, context: { params: Promise<{ clientI
 
   // Only the month's approved summary and next steps go in. If they can't be
   // read, say so rather than export a report that silently leaves them out.
-  const month = parseReportMonth(new URL(request.url).searchParams.get("month"));
+  const month = parseReportMonth(requestedMonth);
   const summary = await loadMonthSummary(supabase, clientId, month);
   if (!summary.available && !summary.missing) {
     return NextResponse.json({ error: summary.error }, { status: 500 });
