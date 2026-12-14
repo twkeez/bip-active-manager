@@ -219,7 +219,7 @@ export async function checkAdsFreshness(
       ]
         .filter(Boolean)
         .join(" "),
-      href: `/dashboard/clients/${entry.clientId}?tab=ads`,
+      href: `/dashboard/clients/${entry.clientId}`,
       flagged: entry.days === null || Boolean(entry.lastError),
     }));
 
@@ -543,7 +543,7 @@ export async function checkProjectWiring(supabase: SupabaseClient): Promise<Cana
           items: g.clients.map((c, i) => ({
             label: c.name,
             meta: i === 0 ? `client ${c.id} · gets the activity` : `client ${c.id} · reads as quiet`,
-            href: `/dashboard/clients/${c.id}?tab=profile`,
+            href: `/dashboard/clients/${c.id}?tab=connections`,
             flagged: i > 0,
           })),
         })),

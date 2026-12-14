@@ -4,61 +4,17 @@ import Link from "next/link";
 import SourcePicker from "@/components/clients/source-picker";
 import GoogleAccountConnect from "@/components/clients/google-account-connect";
 import RankingsSetup from "@/components/clients/rankings-setup";
-import { useEffect, useState } from "react";
-import { ArrowLeft, Check, ExternalLink, Loader, Pencil, RefreshCw, ScanSearch, X } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeft, Check, ExternalLink, Pencil, ScanSearch, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import {
-  activeServiceLabels,
-  getClientActiveServices,
-  norm,
-} from "@/lib/clients/service-active";
-import {
-  CLIENT_LIST_PATH,
-  readStoredClientListHref,
-} from "@/lib/clients/client-list-view-state";
-import type {
-  ClientDetailTab,
-  ClientWorkspaceInitialData,
-} from "@/lib/dashboard/client-workspace-types";
-import ClientPlaybookView from "@/components/playbook/client-playbook-view";
-import ClientRunOfShowView from "@/components/dashboard/client-run-of-show-view";
-import ClientOnboardingPanel from "@/components/onboarding/client-onboarding-panel";
-import ClientProfileView from "@/components/dashboard/client-profile-view";
-import ClientResearchView from "@/components/dashboard/client-research-view";
-import type { StrategistContact } from "@/lib/team/strategist-roster";
-import { openableBasecampUrl, previewText } from "@/lib/basecamp/display";
+import { norm } from "@/lib/clients/service-active";
+import type { ClientWorkspaceInitialData } from "@/lib/dashboard/client-workspace-types";
 
-// Tabs handled by this clean shell (data-heavy tabs stay in legacy system)
-const SIMPLE_TABS = new Set<ClientDetailTab>([
-  "overview",
-  "profile",
-  "onboarding",
-  "research",
-  "connections",
-  "comms",
-  "playbook",
-]);
-
-const ALL_TABS: Array<{ id: ClientDetailTab; label: string }> = [
-  { id: "overview", label: "Overview" },
-  { id: "comms", label: "Comms" },
-  { id: "onboarding", label: "Onboarding" },
-  { id: "research", label: "Research" },
-  { id: "playbook", label: "Playbook" },
-  { id: "connections", label: "Connections" },
-];
-
-function formatRelative(value: string | null | undefined) {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
-  if (days <= 0) return "today";
-  if (days === 1) return "1 day ago";
-  return `${days} days ago`;
-}
-
-// ─── Tab content components ───────────────────────────────────────────────────
+// Where a client's connection IDs are set (Dec 14, 2026: the Clients page
+// slim-down). This is the one screen left of the old tab set: the client page
+// itself shows whether each connection is there, and this is where they're
+// filled in. The per-client Sync buttons are gone: the nightly jobs refresh
+// every client, and the app reads what they stored.
 
 function DataRow({ label, value, mono = false }: { label: string; value?: string | null; mono?: boolean }) {
   return (
@@ -122,74 +78,6 @@ function EditableField({
   );
 }
 
-type SyncJob = { label: string; endpoint: string; requiredField: string | null };
-
-function DataSyncPanel({ clientId, client }: { clientId: number; client: Record<string, unknown> }) {
-  const jobs: SyncJob[] = [
-    { label: "Search Console", endpoint: "/api/seo/search-console/sync", requiredField: "sc_url" },
-    { label: "GA4", endpoint: "/api/ga4/sync", requiredField: "ga4_property_id" },
-    { label: "Google Ads", endpoint: "/api/ads/sync", requiredField: "ads_customer_id" },
-    { label: "Social (Facebook)", endpoint: "/api/social/sync", requiredField: null },
-    { label: "Google Business Profile", endpoint: "/api/gbp/sync", requiredField: "google_place_id" },
-  ];
-  const [statuses, setStatuses] = useState<Record<string, "idle" | "running" | "done" | "error">>({});
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
-  async function runSync(job: SyncJob) {
-    setStatuses((s) => ({ ...s, [job.label]: "running" }));
-    setErrors((e) => { const n = { ...e }; delete n[job.label]; return n; });
-    try {
-      const res = await fetch(job.endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId }),
-      });
-      const json = await res.json() as { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "Sync failed");
-      setStatuses((s) => ({ ...s, [job.label]: "done" }));
-    } catch (e) {
-      setStatuses((s) => ({ ...s, [job.label]: "error" }));
-      setErrors((prev) => ({ ...prev, [job.label]: e instanceof Error ? e.message : "Sync failed" }));
-    }
-  }
-
-  return (
-    <div className="bip-card p-5">
-      <p className="bip-section-label mb-3">Data Sync</p>
-      <div className="flex flex-col gap-2">
-        {jobs.map((job) => {
-          const hasConfig = job.requiredField ? Boolean((client[job.requiredField] as string | null)?.trim()) : true;
-          const status = statuses[job.label] ?? "idle";
-          return (
-            <div key={job.label} className="flex items-center justify-between gap-4 py-1">
-              <div>
-                <span className="text-xs text-bip-muted">{job.label}</span>
-                {errors[job.label] && (
-                  <p className="text-[10px] text-red-400 mt-0.5">{errors[job.label]}</p>
-                )}
-                {status === "done" && (
-                  <p className="text-[10px] text-green-400 mt-0.5">Synced just now</p>
-                )}
-              </div>
-              <button
-                onClick={() => void runSync(job)}
-                disabled={!hasConfig || status === "running"}
-                title={!hasConfig ? `Set ${job.requiredField} in Connections first` : undefined}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-bip-border px-3 py-1.5 text-xs text-bip-muted hover:text-bip-text hover:border-bip-border disabled:opacity-30 transition-colors"
-              >
-                {status === "running" ? (
-                  <><Loader size={11} className="animate-spin" /> Syncing…</>
-                ) : (
-                  <><RefreshCw size={11} /> Sync</>
-                )}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 function MapsUrlLookup({ clientId, onFound }: { clientId: number; onFound: (placeId: string) => void }) {
   const [url, setUrl] = useState("");
@@ -463,7 +351,6 @@ export function ConnectionsTab({ data, onSaved }: { data: ClientWorkspaceInitial
         )}
       </div>
 
-      {!editing && <DataSyncPanel clientId={client.id} client={client as unknown as Record<string, unknown>} />}
 
       {!editing && (
         <div className="bip-card p-5">
@@ -525,225 +412,29 @@ export function ConnectionsTab({ data, onSaved }: { data: ClientWorkspaceInitial
   );
 }
 
-// Exported so the client overview page can surface comms status directly.
-export function CommsStatusCard({ data }: { data: ClientWorkspaceInitialData }) {
-  const { client, threadEvents } = data;
-  const clientThreads = threadEvents.filter((e) => !e.is_internal);
-  const latestClient = clientThreads[0] ?? null;
 
-  return (
-    <div className="bip-card p-5">
-      <p className="bip-section-label mb-3">Status</p>
-      <dl>
-        <DataRow
-          label="Awaiting reply"
-          value={client.needs_reply ? `Yes — client last responded ${formatRelative(client.last_communication_at)}` : "No"}
-        />
-        <DataRow label="Days since last communication" value={client.days_stale != null ? `${client.days_stale} day${client.days_stale !== 1 ? "s" : ""}` : undefined} />
-        <DataRow label="Last communication" value={formatRelative(client.last_communication_at)} />
-        <DataRow label="Last message from" value={client.last_event_is_internal == null ? undefined : client.last_event_is_internal ? "Internal" : "Client"} />
-      </dl>
-      {latestClient && openableBasecampUrl(latestClient.thread_url) && (
-        <a
-          href={openableBasecampUrl(latestClient.thread_url) ?? "#"}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-bip-border px-3 py-2 text-xs text-bip-muted hover:text-bip-text transition-colors"
-        >
-          Open latest thread in Basecamp <ExternalLink size={11} />
-        </a>
-      )}
-    </div>
-  );
-}
-
-function CommsTab({ data }: { data: ClientWorkspaceInitialData }) {
-  const { threadEvents } = data;
-
-  return (
-    <div className="space-y-5">
-      <CommsStatusCard data={data} />
-
-      {/* Recent threads */}
-      {threadEvents.length > 0 && (
-        <div className="bip-card overflow-hidden">
-          <p className="bip-section-label px-5 pt-5 pb-3">Recent threads</p>
-          <ul className="divide-y divide-bip-border">
-            {threadEvents.slice(0, 12).map((event) => (
-              <li key={event.id} className="flex items-start gap-3 px-5 py-3">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className={`text-[10px] font-medium uppercase tracking-wider ${event.is_internal ? "text-bip-subtle" : "text-bip-accent/70"}`}>
-                      {event.is_internal ? "Internal" : "Client"}
-                    </span>
-                    <span className="text-[10px] text-bip-subtle">{formatRelative(event.occurred_at)}</span>
-                  </div>
-                  <p className="mt-0.5 text-xs font-medium text-bip-text truncate">
-                    {norm(event.thread_title) || "Untitled thread"}
-                  </p>
-                  <p className="mt-0.5 text-xs text-bip-muted line-clamp-2">
-                    {previewText(event, 120)}
-                  </p>
-                </div>
-                {openableBasecampUrl(event.thread_url) && (
-                  <a
-                    href={openableBasecampUrl(event.thread_url) ?? "#"}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="shrink-0 mt-0.5 text-bip-subtle hover:text-bip-accent transition-colors"
-                  >
-                    <ExternalLink size={12} />
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {threadEvents.length === 0 && (
-        <p className="text-sm text-bip-muted">No synced Basecamp threads in the last 30 days.</p>
-      )}
-    </div>
-  );
-}
-
-// ─── Main shell ───────────────────────────────────────────────────────────────
-
-type Props = {
-  data: ClientWorkspaceInitialData;
-  activeTab: ClientDetailTab;
-  userEmail?: string;
-  strategistRoster?: StrategistContact[];
-  appUrl?: string;
-  isAdminUser?: boolean;
-};
-
-export default function ClientSimpleTabView({
-  data,
-  activeTab,
-  userEmail,
-  strategistRoster = [],
-  appUrl,
-  isAdminUser = false,
-}: Props) {
+export default function ClientConnectionsView({ data }: { data: ClientWorkspaceInitialData }) {
   const { client } = data;
-  const clientId = client.id;
   const router = useRouter();
-  const [clientsListHref, setClientsListHref] = useState(CLIENT_LIST_PATH);
-  useEffect(() => { setClientsListHref(readStoredClientListHref()); }, []);
-
-  const services = activeServiceLabels(getClientActiveServices(client));
-  const tierLabel = norm(client.tier) || "Unassigned tier";
-
-  function renderContent() {
-    switch (activeTab) {
-      case "overview":
-        return (
-          <ClientRunOfShowView
-            client={client}
-            isAdminUser={isAdminUser}
-            onOpenTab={(tab) => {
-              if (tab === "edit") {
-                router.push(`/dashboard/clients/${clientId}?tab=profile`);
-                return;
-              }
-              router.push(`/dashboard/clients/${clientId}?tab=${tab}`);
-            }}
-            onEditClient={() => router.push(`/dashboard/clients/${clientId}?tab=profile`)}
-            onGraduated={() => router.refresh()}
-          />
-        );
-      case "profile":
-        return (
-          <ClientProfileView
-            form={client}
-            recentThreads={data.threadEvents.filter((e) => !e.is_internal)}
-          />
-        );
-      case "onboarding":
-        // The onboarding workspace, not the old checklist (removed 2026-09-16).
-        return (
-          <ClientOnboardingPanel
-            clientId={client.id}
-            onboardingStatus={client.onboarding_status}
-            isAdmin={isAdminUser}
-            variant="full"
-          />
-        );
-      case "research":
-        return <ClientResearchView client={client} />;
-      case "connections":
-        return <ConnectionsTab data={data} onSaved={() => router.refresh()} />;
-      case "comms":
-        return <CommsTab data={data} />;
-      case "playbook":
-        return <ClientPlaybookView client={client} />;
-      default:
-        return null;
-    }
-  }
-
-  const content = renderContent();
 
   return (
     <main className="flex-1 bg-bip-card p-6 font-sans text-bip-text">
-      {/* Header */}
-      <header className="mb-6 flex flex-col items-start justify-between gap-4 border-b border-bip-border pb-4 md:flex-row md:items-center">
-        <div>
-          <Link
-            href={clientsListHref}
-            className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-bip-muted transition hover:text-bip-text"
-          >
-            <ArrowLeft size={14} /> Back to clients
-          </Link>
-          <h1 className="text-2xl font-bold tracking-tight">{client.account_name}</h1>
-          <p className="mt-1 text-sm text-bip-muted">
-            #{client.id}
-            {norm(client.marketing_strategist) ? ` · ${client.marketing_strategist}` : ""}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-indigo-500/20 bg-bip-accent/10 px-3 py-1 text-xs font-semibold text-bip-accent">
-            {tierLabel}
-          </span>
-          {services.map((s) => (
-            <span key={s} className="rounded-full border border-bip-border bg-bip-card/80 px-2.5 py-1 text-xs text-bip-text">
-              {s}
-            </span>
-          ))}
-        </div>
-      </header>
-
-      {/* Tab nav */}
-      <nav className="mb-6 flex flex-wrap gap-2">
+      <header className="mb-6 border-b border-bip-border pb-4">
         <Link
-          href={`/dashboard/clients/${clientId}`}
-          className="rounded-lg border border-bip-border bg-bip-card/50 px-3 py-1.5 text-xs font-medium text-bip-text transition hover:text-bip-text"
+          href={`/dashboard/clients/${client.id}`}
+          className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-bip-muted transition hover:text-bip-text"
         >
-          Overview
+          <ArrowLeft size={14} /> Back to {client.account_name}
         </Link>
-        {ALL_TABS.map((tab) => (
-          <Link
-            key={tab.id}
-            href={`/dashboard/clients/${clientId}?tab=${tab.id}`}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-              tab.id === activeTab
-                ? "border-bip-accent/40 bg-bip-accent/10 text-bip-accent"
-                : "border-bip-border bg-bip-card/50 text-bip-text hover:text-bip-text"
-            }`}
-          >
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
-
-      {/* Tab content */}
+        <h1 className="text-2xl font-bold tracking-tight">Connections</h1>
+        <p className="mt-1 text-sm text-bip-muted">
+          {client.account_name}
+          {norm(client.marketing_strategist) ? ` · ${client.marketing_strategist}` : ""}
+        </p>
+      </header>
       <div className="max-w-2xl">
-        {content}
+        <ConnectionsTab data={data} onSaved={() => router.refresh()} />
       </div>
     </main>
   );
 }
-
-export { SIMPLE_TABS };

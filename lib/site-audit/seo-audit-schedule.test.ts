@@ -3,6 +3,7 @@ import {
   computeNextDue,
   dueStatus,
   isActionable,
+  seoAuditDueOf,
   isCadence,
 } from "@/lib/site-audit/seo-audit-schedule";
 
@@ -54,5 +55,25 @@ describe("isCadence", () => {
     expect(isCadence(6)).toBe(true);
     expect(isCadence(4)).toBe(false);
     expect(isCadence("6")).toBe(false);
+  });
+});
+
+describe("seoAuditDueOf (client page alert)", () => {
+  const now = new Date("2026-12-14T12:00:00Z");
+  it("flags a past due date as overdue and keeps the dates", () => {
+    expect(seoAuditDueOf({ next_due_at: "2026-07-07T17:17:42Z", last_completed_at: null, is_active: true }, now)).toEqual({
+      status: "overdue",
+      nextDueAt: "2026-07-07T17:17:42Z",
+      lastCompletedAt: null,
+    });
+  });
+  it("flags a date inside the 14-day window as due", () => {
+    expect(seoAuditDueOf({ next_due_at: "2026-12-20T00:00:00Z", is_active: true }, now)?.status).toBe("due");
+  });
+  it("shows nothing when it's further out, switched off, undated or missing", () => {
+    expect(seoAuditDueOf({ next_due_at: "2027-03-01T00:00:00Z", is_active: true }, now)).toBeNull();
+    expect(seoAuditDueOf({ next_due_at: "2026-07-07T00:00:00Z", is_active: false }, now)).toBeNull();
+    expect(seoAuditDueOf({ next_due_at: null }, now)).toBeNull();
+    expect(seoAuditDueOf(null, now)).toBeNull();
   });
 });

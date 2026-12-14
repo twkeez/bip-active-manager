@@ -45,3 +45,21 @@ export function isActionable(nextDueAt: string | null, now: Date = new Date()): 
   const status = dueStatus(nextDueAt, now);
   return status === "due" || status === "overdue";
 }
+
+/** A client's recurring SEO audit, when it needs doing (due within the window or past due). */
+export type SeoAuditDue = {
+  status: "due" | "overdue";
+  nextDueAt: string;
+  lastCompletedAt: string | null;
+};
+
+/** The alert for one stored schedule, or null when it isn't due yet (or has no date). */
+export function seoAuditDueOf(
+  schedule: { next_due_at: string | null; last_completed_at?: string | null; is_active?: boolean | null } | null,
+  now: Date = new Date(),
+): SeoAuditDue | null {
+  if (!schedule || schedule.is_active === false || !schedule.next_due_at) return null;
+  const status = dueStatus(schedule.next_due_at, now);
+  if (status !== "due" && status !== "overdue") return null;
+  return { status, nextDueAt: schedule.next_due_at, lastCompletedAt: schedule.last_completed_at ?? null };
+}

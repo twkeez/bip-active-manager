@@ -67,14 +67,14 @@ export default function ClientPlanView({
             No active services recorded for {clientName}.
           </p>
           <p className="mt-1 text-sm text-bip-muted">
-            Services are set on the client&apos;s Profile tab.
+            Services come from the Marketing Services Tracking sheet.
           </p>
           <Link
-            href={`/dashboard/clients/${clientId}?tab=profile`}
+            href={`/dashboard/clients/${clientId}`}
             className="mt-4 inline-block text-sm font-medium"
             style={{ color: MAGENTA }}
           >
-            Open profile →
+            Open client →
           </Link>
         </div>
       ) : (

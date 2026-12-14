@@ -1,9 +1,8 @@
 "use client";
 
-import AccountStatusSelect from "@/components/clients/account-status-select";
 import LowContactToggle from "@/components/clients/low-contact-toggle";
-import { accountStatusOf } from "@/lib/clients/account-status";
-import { researchLocationFor } from "@/lib/onboarding/research-location";
+import { ACCOUNT_STATUS_LABEL, accountStatusOf } from "@/lib/clients/account-status";
+import type { SeoAuditDue } from "@/lib/site-audit/seo-audit-schedule";
 import ClientPracticeProfile from "@/components/dashboard/client-practice-profile";
 import { WEBSITE_STAGES, WEBSITE_STAGE_LABEL, websiteStageOf, type WebsiteStage } from "@/lib/clients/practice-profile";
 import Link from "next/link";
@@ -14,9 +13,8 @@ import {
   ArrowLeft,
   ArrowUpRight,
   BarChart3,
+  GraduationCap,
   Loader2,
-  RefreshCw,
-  ScanSearch,
   Star,
   X,
 } from "lucide-react";
@@ -168,91 +166,7 @@ function Widget({
  * that they're reading a snapshot rather than today's picture.
  */
 
-/**
- * Admin-only. Each press is a Claude call with web search, so it names what it
- * will cost you and refuses to run without a city — location is what makes the
- * research local rather than generic, and there is no point spending a call that
- * is guaranteed to come back useless.
- */
-function RunResearchButton({
-  clientId,
-  city,
-  state,
-  hasExisting,
-}: {
-  clientId: number;
-  city: string;
-  /** Required: a town alone is how a Maryland client got Missouri research. */
-  state: string;
-  hasExisting: boolean;
-}) {
-  const router = useRouter();
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function run() {
-    if (hasExisting && !window.confirm(`Replace the existing research for this client?`)) {
-      return;
-    }
-    setRunning(true);
-    setError(null);
-    try {
-      const response = await fetch(`/api/clients/${clientId}/onboarding/discovery`, {
-        method: "POST",
-      });
-      const payload = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(payload.error ?? "Research failed");
-      router.refresh();
-    } catch (runError) {
-      setError(runError instanceof Error ? runError.message : "Research failed");
-    } finally {
-      setRunning(false);
-    }
-  }
-
-  if (!city || !state) {
-    return (
-      <span style={{ color: T.faint }} className="text-[10.5px]">
-        {!city ? "No town on file" : "No state on file"} — add it to run research
-      </span>
-    );
-  }
-
-  return (
-    <span className="inline-flex items-center gap-2">
-      {error && (
-        <span style={{ color: "#B42318" }} className="text-[10.5px]">
-          {error}
-        </span>
-      )}
-      <button
-        type="button"
-        onClick={() => void run()}
-        disabled={running}
-        style={{ color: T.primary }}
-        className="inline-flex items-center gap-1 text-[10.5px] font-semibold hover:underline disabled:opacity-50"
-        title={`Runs an AI market search for ${city}, ${state} (with the street address and ZIP when they're on file)`}
-      >
-        {running && <Loader2 size={10} className="animate-spin" />}
-        {running ? "Researching…" : hasExisting ? "Re-run research" : "Run research"}
-      </button>
-    </span>
-  );
-}
-
-function BackgroundPanel({
-  background,
-  clientId,
-  city,
-  state,
-  canRun,
-}: {
-  background: ClientBackground | null;
-  clientId: number;
-  city: string;
-  state: string;
-  canRun: boolean;
-}) {
+function BackgroundPanel({ background }: { background: ClientBackground }) {
   const competitors = background?.competitors ?? [];
   const competitorAds = background?.competitorAds ?? [];
   const marketSnapshot = background?.marketSnapshot ?? null;
@@ -268,27 +182,11 @@ function BackgroundPanel({
             {background.discoveryAt ? ` · ${shortDate(background.discoveryAt)}` : ""}
           </span>
         )}
-        {canRun && (
-          <span className="ml-auto">
-            <RunResearchButton
-              clientId={clientId}
-              city={city}
-              state={state}
-              hasExisting={Boolean(background)}
-            />
-          </span>
-        )}
       </div>
       <div
         style={{ background: T.card, borderColor: T.border }}
         className="mt-2.5 rounded-2xl border px-[18px] py-4"
       >
-        {!background && (
-          <p style={{ color: T.secondary }} className="text-[12.5px]">
-            No market research on file for this client yet.
-            {!city && " Add the town at the top of this page first — research without a location comes back generic."}
-          </p>
-        )}
         {marketSnapshot && (
           <BackgroundBlock label="Market">{marketSnapshot}</BackgroundBlock>
         )}
@@ -449,7 +347,6 @@ function ModuleTile({
 
 type SyncJob = {
   label: string;
-  endpoint: string;
   requiredField: string | null;
   lastSyncedAt: string | null;
   /** Why it can't sync (e.g. Search Console not connected), shown instead of "synced …". */
@@ -497,11 +394,6 @@ function ConnectionsDrawer({
   onClose: () => void;
 }) {
   const { client } = data;
-  const [statuses, setStatuses] = useState<
-    Record<string, "idle" | "running" | "done" | "error">
-  >({});
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
   useEffect(() => {
     function onEsc(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -509,31 +401,6 @@ function ConnectionsDrawer({
     window.addEventListener("keydown", onEsc);
     return () => window.removeEventListener("keydown", onEsc);
   }, [onClose]);
-
-  async function runSync(job: SyncJob) {
-    setStatuses((s) => ({ ...s, [job.label]: "running" }));
-    setErrors((e) => {
-      const next = { ...e };
-      delete next[job.label];
-      return next;
-    });
-    try {
-      const res = await fetch(job.endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId: client.id }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "Sync failed");
-      setStatuses((s) => ({ ...s, [job.label]: "done" }));
-    } catch (e) {
-      setStatuses((s) => ({ ...s, [job.label]: "error" }));
-      setErrors((prev) => ({
-        ...prev,
-        [job.label]: e instanceof Error ? e.message : "Sync failed",
-      }));
-    }
-  }
 
   return (
     <>
@@ -549,7 +416,7 @@ function ConnectionsDrawer({
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p style={{ color: T.ink }} className="text-[16px] font-bold">
-              Connections &amp; sync
+              Connections
             </p>
             <p style={{ color: T.muted }} className="truncate text-[12px]">
               {client.account_name}
@@ -583,7 +450,10 @@ function ConnectionsDrawer({
         <IdRow label="Harvest Project" value={norm(client.harvest_project_id)} />
         <IdRow label="Harvest Client" value={norm(client.harvest_client_id)} />
 
-        <DrawerSectionLabel>Data sync</DrawerSectionLabel>
+        {/* Read only: when each nightly job last stored this client's data.
+            The per-client Sync buttons were removed Dec 14, 2026; the nightly
+            jobs refresh every client. */}
+        <DrawerSectionLabel>Last nightly refresh</DrawerSectionLabel>
         <div className="flex flex-col">
           {jobs.map((job) => {
             const configured = job.requiredField
@@ -595,50 +465,23 @@ function ConnectionsDrawer({
                   ),
                 )
               : true;
-            const status = statuses[job.label] ?? "idle";
-            const synced =
-              status === "done" ? "just now" : (agoLabel(job.lastSyncedAt) ?? "never");
+            const synced = agoLabel(job.lastSyncedAt) ?? "never";
             return (
               <div
                 key={job.label}
                 style={{ borderColor: T.hairline }}
                 className="flex items-center justify-between gap-3 border-b py-[7.5px] last:border-b-0"
               >
-                <div className="min-w-0">
-                  <p style={{ color: T.ink }} className="text-[12.5px] font-semibold">
-                    {job.label}
+                <p style={{ color: T.ink }} className="text-[12.5px] font-semibold">
+                  {job.label}
+                </p>
+                {configured && job.note ? (
+                  <p className="text-right text-[11px] text-amber-700">{job.note}</p>
+                ) : (
+                  <p style={{ color: T.faint }} className="text-right text-[11px]">
+                    {configured ? synced : `Needs ${job.requiredField}`}
                   </p>
-                  {configured && job.note && status !== "done" ? (
-                    <p className="text-[11px] text-amber-700">{job.note}</p>
-                  ) : (
-                    <p style={{ color: T.faint }} className="text-[11px]">
-                      {configured ? synced : `Needs ${job.requiredField}`}
-                    </p>
-                  )}
-                  {errors[job.label] && (
-                    <p className="mt-0.5 text-[10.5px] text-red-500">
-                      {errors[job.label]}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void runSync(job)}
-                  disabled={!configured || status === "running"}
-                  style={{
-                    color: T.primary,
-                    background: "#F5F6FE",
-                    borderColor: "#DDE1FB",
-                  }}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border px-[11px] py-[3px] text-[11.5px] font-bold transition-colors hover:!bg-[#E8EAFD] disabled:opacity-40"
-                >
-                  {status === "running" ? (
-                    <Loader2 size={11} className="animate-spin" />
-                  ) : (
-                    <RefreshCw size={11} />
-                  )}
-                  Sync
-                </button>
+                )}
               </div>
             );
           })}
@@ -647,17 +490,10 @@ function ConnectionsDrawer({
         <div className="mt-6 flex gap-2.5">
           <Link
             href={`/dashboard/clients/${client.id}?tab=connections`}
-            style={{ borderColor: T.border, color: T.secondary }}
-            className="flex-1 rounded-[10px] border py-2 text-center text-[12.5px] font-semibold transition-colors hover:!border-[#C9C4B5] hover:!text-[#191813]"
-          >
-            Auto-discover
-          </Link>
-          <Link
-            href={`/dashboard/clients/${client.id}?tab=connections`}
             style={{ background: T.ink, color: T.onDark }}
             className="flex-1 rounded-[10px] py-2 text-center text-[12.5px] font-semibold transition-colors hover:!bg-[#33312A]"
           >
-            Edit IDs
+            Edit connections
           </Link>
         </div>
       </aside>
@@ -671,10 +507,13 @@ export default function ClientOverview({
   data,
   background,
   isAdminUser = false,
+  seoAuditDue,
 }: {
   data: ClientWorkspaceInitialData;
   background: ClientBackground | null;
   isAdminUser?: boolean;
+  /** The viewer's own recurring SEO audit for this client, when it's due or past due. */
+  seoAuditDue: SeoAuditDue | null;
 }) {
   const router = useRouter();
   const { client } = data;
@@ -715,11 +554,12 @@ export default function ClientOverview({
     norm(client[key as "seo" | "ppc" | "smm" | "orm" | "blog"]),
   );
 
-  // Hours
-  const pkgHours = client.total_package_hours ?? 0;
-  const usedHours = client.hours_for_strategist ?? 0;
-  const hoursPercent =
-    pkgHours > 0 ? Math.min(100, (usedHours / pkgHours) * 100) : 0;
+  // Hours, as planned on the Marketing Services Tracking sheet. The sheet's
+  // "Hours for Strategist" is the strategist's share of the package, not time
+  // worked: nothing in the app records hours worked, so this shows the plan
+  // and makes no over-hours claim.
+  const pkgHours = client.total_package_hours ?? null;
+  const strategistHours = client.hours_for_strategist ?? null;
 
   // Communication
   const lastTouch = agoLabel(client.last_communication_at);
@@ -750,32 +590,27 @@ export default function ClientOverview({
   const jobs: SyncJob[] = [
     {
       label: "Search Console",
-      endpoint: "/api/seo/search-console/sync",
       requiredField: "sc_url",
       lastSyncedAt: data.gscSnapshot?.run_status === "failed" ? null : (data.gscSnapshot?.created_at ?? null),
       note: client.is_website_only ? null : searchConsoleNote(data.gscSnapshot),
     },
     {
       label: "GA4",
-      endpoint: "/api/ga4/sync",
       requiredField: "ga4_property_id",
       lastSyncedAt: data.ga4Snapshot?.created_at ?? null,
     },
     {
       label: "Google Ads",
-      endpoint: "/api/ads/sync",
       requiredField: "ads_customer_id",
       lastSyncedAt: data.adsSnapshot?.created_at ?? null,
     },
     {
       label: "Social (Facebook)",
-      endpoint: "/api/social/sync",
       requiredField: null,
       lastSyncedAt: data.socialDailySnapshots[0]?.created_at ?? null,
     },
     {
       label: "Google Business Profile",
-      endpoint: "/api/gbp/sync",
       requiredField: "google_place_id",
       lastSyncedAt: data.gbpSnapshot?.created_at ?? null,
     },
@@ -785,20 +620,14 @@ export default function ClientOverview({
   const reportingSub = lastReportAt
     ? `Last report ${shortDate(lastReportAt)} · ${agoLabel(lastReportAt)}`
     : "No report run yet";
-  // Research runs for any client, so the tile is unconditional. Dated from the
-  // discovery run because that is the piece people recognise as "the research".
-  const researchSub = background?.discoveryAt
-    ? `Researched ${shortDate(background.discoveryAt)} · ${agoLabel(background.discoveryAt)}`
-    : "Market, competitors, audits";
 
   // Service + tier per line, e.g. ["SEO Premium", "Blog 2/mo"] — shown inline
   // so the shape of the account reads without a click.
   const planSummary = clientPlanSummary(client);
 
-  // The same reading of town and state the research itself uses, so the
-  // button and the research agree (e.g. "Oshawa, Ontario, Canada").
-  const located = researchLocationFor(client);
-  const researchPlace = located.ok ? located.location : null;
+  // Cancelling and former clients are marked on Client Watch (row menu), which
+  // moves them to its Excluded list. Shown here, not changed here.
+  const accountStatus = accountStatusOf(client.account_status);
 
   async function setWebsiteStage(stage: WebsiteStage) {
     setLaunchSaving(true);
@@ -932,40 +761,23 @@ export default function ClientOverview({
         </div>
         <div className="mt-2.5 flex flex-wrap gap-3">
           <Widget label="Monthly hours">
-            {pkgHours > 0 ? (
+            {pkgHours != null || strategistHours != null ? (
               <>
                 <p className="text-[22px] font-bold leading-none">
-                  {usedHours}
-                  <span
-                    style={{ color: T.faint }}
-                    className="text-[13px] font-semibold"
-                  >
+                  {pkgHours ?? "—"}
+                  <span style={{ color: T.faint }} className="text-[13px] font-semibold">
                     {" "}
-                    / {pkgHours} hrs
+                    package hrs
                   </span>
                 </p>
-                <div
-                  style={{ background: T.track }}
-                  className="mt-2.5 h-1.5 w-full overflow-hidden rounded"
-                >
-                  <div
-                    style={{
-                      width: `${hoursPercent}%`,
-                      background: hoursPercent > 85 ? T.amber : T.primary,
-                    }}
-                    className="h-full rounded transition-all"
-                  />
-                </div>
-                <p
-                  style={{ color: T.faint }}
-                  className="mt-1.5 text-[11.5px] font-semibold"
-                >
-                  {Math.round(hoursPercent)}% used
+                <p style={{ color: T.faint }} className="mt-1.5 text-[11.5px] font-semibold">
+                  {strategistHours != null ? `${strategistHours} for the strategist` : "No strategist hours on the sheet"}
+                  {" · from the tracking sheet"}
                 </p>
               </>
             ) : (
               <p style={{ color: T.faint }} className="text-[15px] font-bold">
-                No package hours set
+                No hours on the tracking sheet
               </p>
             )}
           </Widget>
@@ -994,7 +806,7 @@ export default function ClientOverview({
               style={{ color: T.primary }}
               className="mt-1.5 text-[11.5px] font-semibold"
             >
-              View IDs &amp; sync →
+              View connections →
             </p>
           </Widget>
 
@@ -1018,6 +830,21 @@ export default function ClientOverview({
                 : "Monthly cadence · none recorded"}
             </p>
           </Widget>
+
+          {seoAuditDue && (
+            <Widget label="SEO audit">
+              <p className="flex items-center gap-2 text-[15px] font-bold">
+                <Dot color={T.amber} />
+                {seoAuditDue.status === "overdue" ? "Overdue" : "Due soon"}
+              </p>
+              <p style={{ color: T.amber }} className="mt-1.5 text-[11.5px] font-semibold">
+                {seoAuditDue.status === "overdue" ? "Was due" : "Due"} {shortDate(seoAuditDue.nextDueAt)}
+                {seoAuditDue.lastCompletedAt
+                  ? ` · last done ${shortDate(seoAuditDue.lastCompletedAt)}`
+                  : " · never marked done"}
+              </p>
+            </Widget>
+          )}
 
           {status !== "active" && (
             <Widget label="Website">
@@ -1112,7 +939,14 @@ export default function ClientOverview({
               Expectations (Word)
             </a>
             <LowContactToggle clientId={client.id} lowContact={client.is_low_contact === true} accent={T.pink} />
-            <AccountStatusSelect clientId={client.id} status={accountStatusOf(client.account_status)} />
+            {accountStatus !== "active" && (
+              <span style={{ color: T.amber }} className="text-[11.5px] font-semibold">
+                Marked {ACCOUNT_STATUS_LABEL[accountStatus].toLowerCase()} on{" "}
+                <Link href="/client-watch" className="hover:underline">
+                  Client Watch
+                </Link>
+              </span>
+            )}
             {/* Services and hours come from the Marketing Services Tracking
                 sheet (lib/clients/tracking-sheet.ts), so they aren't changed
                 here. Anyone on the account can say the sheet looks wrong. */}
@@ -1143,29 +977,23 @@ export default function ClientOverview({
           />
         </div>
 
-        {(background || isAdminUser) && (
-          <BackgroundPanel
-            background={background}
-            clientId={client.id}
-            city={researchPlace?.city ?? norm(client.city) ?? ""}
-            state={researchPlace?.state ?? ""}
-            canRun={isAdminUser}
-          />
-        )}
+        {background && <BackgroundPanel background={background} />}
 
         {/* ── Modules ──────────────────────────────────────────── */}
         <div className="mt-7">
           <SectionLabel>Modules</SectionLabel>
         </div>
         <div className="mt-2.5 flex flex-wrap gap-3">
-          <ModuleTile
-            href={`/dashboard/clients/${client.id}?tab=research`}
-            icon={ScanSearch}
-            tint={T.amberTint}
-            stroke={T.amber}
-            title="Research"
-            sub={researchSub}
-          />
+          {isAdminUser && status === "onboarding" && (
+            <ModuleTile
+              href={`/onboarding?client=${client.id}`}
+              icon={GraduationCap}
+              tint={T.amberTint}
+              stroke={T.amber}
+              title="Onboarding"
+              sub="Pipeline form, research and kickoff message"
+            />
+          )}
           <ModuleTile
             href={`/reports/${client.id}`}
             icon={BarChart3}

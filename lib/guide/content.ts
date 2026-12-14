@@ -71,7 +71,7 @@ export const GUIDE: Guide = {
           ],
           notes: [
             "Response Report and Poobah Client Watch became this one page on December 14, 2026. The old Response Report address opens it.",
-            "Basecamp is read once each morning at 6 AM Eastern, so the waiting numbers are as of then. The Sync Basecamp button at the top of a client's page reads Basecamp again.",
+            "Basecamp is read once each morning at 6 AM Eastern, so the waiting numbers are as of then.",
             "Basecamp history goes back about 180 days. Only Basecamp is read: email, calls and meetings don't count as contact here.",
             "Haven't heard from us means we spoke last (or not at all) and our last post is 15 or more days old; 30 or more for low-contact clients and clients whose Strategist on the sheet is Alex. A client waiting on us is listed there only.",
             "Nothing rewrites a status on its own. A person updates it on the client's page, or Claude does through the connector. That's why each one shows its date.",
@@ -93,9 +93,9 @@ export const GUIDE: Guide = {
           purpose: "The client directory, and the way into everything about one client.",
           youCan: [
             "Search by client or strategist, and filter by strategist, status or service",
-            "Open a client to see their pulse (hours, communication, connections, last report, website stage), plan and tier, onboarding research, and linked accounts",
-            "From a client's page, see their reporting, SEO, ads, social and sitemaps",
-            "On the Connections tab, set the client's IDs, contact, city, tracked keywords and the ZIP codes the monthly rankings scan checks",
+            "Open a client to see what needs attention (waiting on a reply, missing connections, report due, SEO audit due), their hours and plan from the tracking sheet, and onboarding research",
+            "From a client's page, open their monthly report, or Connections to see when each nightly refresh last ran",
+            "On Connections, set the client's IDs, contact, city, tracked keywords and the ZIP codes the monthly rankings scan checks",
             "If a client's services or hours look wrong, press This looks wrong under Plan: it emails the people who keep the tracking sheet",
           ],
           notes: [
