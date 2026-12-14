@@ -4,6 +4,7 @@ import {
   buildSocialByPlatform,
   socialPeriodTotals,
   type SocialPeriodSummary,
+  type SocialPeriodTotal,
 } from "@/lib/reporting/social-metrics";
 import type {
   AdsSnapshot,
@@ -764,28 +765,38 @@ function socialPeriodCard(
   postCount: number,
   periodLabel: string,
 ): ReportingKpiCard {
-  const fmt = (n: number | null) => (n == null ? "Not available" : n.toLocaleString());
-  const set = (label: string, value: string, definition: string): ReportingKpiCard => ({
-    ...card,
-    label,
-    value,
-    definition: `${definition} for ${periodLabel}.`,
-  });
+  const name = (p: string) => (p === "facebook" ? "Facebook" : "Instagram");
+  const set = (label: string, total: SocialPeriodTotal | null, value: string | null, definition: string): ReportingKpiCard => {
+    // A total missing a platform says so, so it doesn't read as complete.
+    const note =
+      total && total.value != null && total.missing.length > 0
+        ? ` ${total.missing.map(name).join(" and ")} has none stored, so this is ${name(
+            ["facebook", "instagram"].find((p) => !total.missing.includes(p as "facebook" | "instagram")) ?? "facebook",
+          )} only.`
+        : "";
+    return {
+      ...card,
+      label,
+      value: value ?? (total?.value == null ? "Not available" : total.value.toLocaleString()),
+      definition: `${definition} for ${periodLabel}.${note}`,
+    };
+  };
   switch (card.id) {
     case "social-engagement":
-      return set("Social engagement", fmt(totals.engagement), "Facebook and Instagram engagement added up");
+      return set("Social engagement", totals.engagement, null, "Facebook and Instagram engagement added up");
     case "social-link-clicks-30d":
-      return set("Social Link Clicks", fmt(totals.linkClicks), "Link clicks from social insights added up");
+      return set("Social Link Clicks", totals.linkClicks, null, "Link clicks from social insights added up");
     case "social-follows-30d":
       return set(
         "Social Follows",
-        fmt(totals.newFollowers),
+        totals.newFollowers,
+        null,
         "Followers gained (Facebook: follower total at the end minus at the start; Instagram: daily new followers added up)",
       );
     case "social-impressions-30d":
-      return set("Social Impressions", fmt(totals.impressions), "Social impressions added up");
+      return set("Social Impressions", totals.impressions, null, "Social impressions added up");
     case "social-posts-tracked":
-      return set("Social Posts", String(postCount), "Social posts published");
+      return set("Social Posts", null, String(postCount), "Social posts published");
     default:
       return card;
   }

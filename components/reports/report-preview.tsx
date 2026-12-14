@@ -244,7 +244,11 @@ function PlatformBadge({ platform }: { platform: string }) {
 // and Instagram's is a rolling 30 days, not the month (Dec 14 2026).
 function periodPlatformTiles(p: SocialPeriodPlatform): Array<{ label: string; display: string; muted?: boolean }> {
   const tiles: Array<{ label: string; display: string; muted?: boolean }> = [];
-  tiles.push({ label: "Engagements", display: p.engagement.toLocaleString() });
+  tiles.push(
+    p.engagement != null
+      ? { label: "Engagements", display: p.engagement.toLocaleString() }
+      : { label: "Engagements", display: "Not available", muted: true },
+  );
   if (p.impressions != null) tiles.push({ label: "Impressions", display: p.impressions.toLocaleString() });
   if (p.linkClicks > 0) tiles.push({ label: "Link clicks", display: p.linkClicks.toLocaleString() });
   tiles.push(

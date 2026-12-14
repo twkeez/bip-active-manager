@@ -89,7 +89,8 @@ export type SocialPeriodPlatform = {
   platform: SocialPlatform;
   /** Null when no stored day in the period has impressions. */
   impressions: number | null;
-  engagement: number;
+  /** Null when no stored day in the period has engagement (not 0). */
+  engagement: number | null;
   linkClicks: number;
   /**
    * Followers gained in the period. Facebook: the follower total at the
@@ -156,7 +157,8 @@ export function buildSocialForPeriod(
       .map(([, r]) => r);
     if (inPeriod.length === 0) continue;
 
-    const engagement = inPeriod.reduce((s, r) => s + (r.engagement ?? 0), 0);
+    const engRows = inPeriod.filter((r) => r.engagement != null);
+    const engagement = engRows.length > 0 ? engRows.reduce((s, r) => s + (r.engagement ?? 0), 0) : null;
     const linkClicks = inPeriod.reduce((s, r) => s + (r.link_clicks ?? 0), 0);
     const imprRows = inPeriod.filter((r) => r.impressions != null);
     const impressions = imprRows.length > 0 ? imprRows.reduce((s, r) => s + (r.impressions ?? 0), 0) : null;
@@ -184,22 +186,36 @@ export function buildSocialForPeriod(
   return { start: period.start, end: period.end, platforms };
 }
 
-/** The period's totals across platforms, for the overview cards. */
+export type SocialPeriodTotal = {
+  /** Null when no platform has the number. */
+  value: number | null;
+  /** Platforms in the period that have no stored number for it. */
+  missing: SocialPlatform[];
+};
+
+/**
+ * The period's totals across platforms, for the overview cards. A platform
+ * with nothing stored for a number is left out and named in `missing`, so a
+ * card can say the total is one platform only rather than read as complete.
+ */
 export function socialPeriodTotals(summary: SocialPeriodSummary): {
-  engagement: number;
-  linkClicks: number;
-  impressions: number | null;
-  newFollowers: number | null;
+  engagement: SocialPeriodTotal;
+  linkClicks: SocialPeriodTotal;
+  impressions: SocialPeriodTotal;
+  newFollowers: SocialPeriodTotal;
 } {
-  const ps = summary.platforms;
-  const impr = ps.filter((p) => p.impressions != null);
-  // A total missing one platform would read as complete, so it is null instead.
-  const followsKnown = ps.length > 0 && ps.every((p) => p.newFollowers != null);
+  const total = (pick: (p: SocialPeriodPlatform) => number | null): SocialPeriodTotal => {
+    const known = summary.platforms.filter((p) => pick(p) != null);
+    return {
+      value: known.length > 0 ? known.reduce((s, p) => s + (pick(p) ?? 0), 0) : null,
+      missing: summary.platforms.filter((p) => pick(p) == null).map((p) => p.platform),
+    };
+  };
   return {
-    engagement: ps.reduce((s, p) => s + p.engagement, 0),
-    linkClicks: ps.reduce((s, p) => s + p.linkClicks, 0),
-    impressions: impr.length > 0 ? impr.reduce((s, p) => s + (p.impressions ?? 0), 0) : null,
-    newFollowers: followsKnown ? ps.reduce((s, p) => s + (p.newFollowers ?? 0), 0) : null,
+    engagement: total((p) => p.engagement),
+    linkClicks: total((p) => p.linkClicks),
+    impressions: total((p) => p.impressions),
+    newFollowers: total((p) => p.newFollowers),
   };
 }
 

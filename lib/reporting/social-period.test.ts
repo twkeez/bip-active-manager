@@ -95,10 +95,10 @@ describe("buildSocialForPeriod", () => {
 
   it("totals across platforms for the overview cards", () => {
     expect(socialPeriodTotals(buildSocialForPeriod([...fb, ...ig], NOV))).toEqual({
-      engagement: 450,
-      linkClicks: 90,
-      impressions: 4500,
-      newFollowers: 120,
+      engagement: { value: 450, missing: [] },
+      linkClicks: { value: 90, missing: [] },
+      impressions: { value: 4500, missing: [] },
+      newFollowers: { value: 120, missing: [] },
     });
   });
 
@@ -113,13 +113,27 @@ describe("buildSocialForPeriod", () => {
     const noBaseline = fb.filter((r) => r.snapshot_date !== "2026-11-01");
     const summary = buildSocialForPeriod([...noBaseline, ...ig], NOV);
     expect(summary.platforms[0].newFollowers).toBeNull();
-    // A total missing Facebook would read as complete, so it is unknown too.
-    expect(socialPeriodTotals(summary).newFollowers).toBeNull();
+    // The total is Instagram only, and says Facebook is missing.
+    expect(socialPeriodTotals(summary).newFollowers).toEqual({ value: 90, missing: ["facebook"] });
   });
 
   it("leaves out a platform with no stored days in the period", () => {
     expect(buildSocialForPeriod(fb, NOV).platforms.map((p) => p.platform)).toEqual(["facebook"]);
     expect(buildSocialForPeriod([], NOV).platforms).toEqual([]);
+  });
+});
+
+describe("engagement with nothing stored", () => {
+  it("is unknown, not 0, and the total names the platform it lacks", () => {
+    const summary = buildSocialForPeriod(
+      [
+        row("facebook", "2026-11-02", { engagement: 37 }),
+        row("instagram", "2026-11-02", { follows: 2 }),
+      ],
+      NOV,
+    );
+    expect(summary.platforms.find((p) => p.platform === "instagram")?.engagement).toBeNull();
+    expect(socialPeriodTotals(summary).engagement).toEqual({ value: 37, missing: ["instagram"] });
   });
 });
 
@@ -168,6 +182,34 @@ describe("social cards with a report period", () => {
     expect(card("social-impressions-30d")).toMatchObject({ label: "Social Impressions", value: "600" });
     expect(card("social-follows-30d")).toMatchObject({ label: "Social Follows", value: "30" });
     expect(card("social-posts-tracked")).toMatchObject({ label: "Social Posts", value: "12" });
+  });
+
+  it("says when a total is one platform only", () => {
+    const partial = buildReportingKpis({
+      adsSnapshot: null,
+      gscPageMetrics: [],
+      gscSignals: [],
+      gscSnapshotUpdatedAt: null,
+      socialDailyRows: [],
+      socialPeriod: buildSocialForPeriod(
+        [row("facebook", "2026-11-02", { engagement: 37 }), row("instagram", "2026-11-02", { follows: 2 })],
+        NOV,
+      ),
+      socialPostCount: 0,
+      socialConnected: true,
+      crawlIssueCount: 0,
+      technicalFindingCount: 0,
+      sitemapSnapshot: null,
+      gbpSnapshot: null,
+      gbpReviews: [],
+      lighthouseFetchedAt: null,
+      crawlUpdatedAt: null,
+      periodLabel: "November 2026",
+    }).find((c) => c.id === "social-engagement")!;
+    expect(partial.value).toBe("37");
+    expect(partial.definition).toBe(
+      "Facebook and Instagram engagement added up for November 2026. Instagram has none stored, so this is Facebook only.",
+    );
   });
 
   it("says the period in each social definition", () => {

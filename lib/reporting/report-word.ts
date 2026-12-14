@@ -197,7 +197,9 @@ function socialHtml(report: ClientReportModel): string {
     // The report period, with no reach (Dec 14 2026): matches the preview.
     return report.socialPeriod.platforms
       .map((p) => {
-        const rows: Array<[string, string]> = [["Engagements", p.engagement.toLocaleString()]];
+        const rows: Array<[string, string]> = [
+          ["Engagements", p.engagement != null ? p.engagement.toLocaleString() : "Not available"],
+        ];
         if (p.impressions != null) rows.push(["Impressions", p.impressions.toLocaleString()]);
         if (p.linkClicks > 0) rows.push(["Link clicks", p.linkClicks.toLocaleString()]);
         rows.push(["New followers", p.newFollowers != null ? p.newFollowers.toLocaleString() : "Not available"]);
