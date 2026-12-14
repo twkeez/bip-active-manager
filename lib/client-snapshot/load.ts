@@ -10,6 +10,7 @@ import type { PullClient } from "@/lib/reporting/periods/pull";
 import { parseCadence, periodForMonth, shortCalendarDate, type ReportCadence } from "@/lib/reporting/periods/report-period";
 import { loadStoredReportInputs, type StoredReportInputs } from "@/lib/reporting/periods/stored-report";
 import { buildSocialForPeriod, shiftDate, storedSocialDatesForPeriod } from "@/lib/reporting/social-metrics";
+import { readWorkPicks } from "./work-picks";
 import type { SocialDailySnapshot } from "@/lib/types/client";
 
 /**
@@ -58,6 +59,9 @@ export type SnapshotSection = {
 
 export type SnapshotWorkItem = { date: string; author: string; thread: string; excerpt: string; url: string | null };
 
+/** One of our posts in the period, for the strategist to tick (step 2). Never shown to the client. */
+export type SnapshotWorkChoice = SnapshotWorkItem & { recordingId: number; picked: boolean };
+
 /** The stored period a snapshot covers. Published copies from before Dec 2026 have none. */
 export type SnapshotPeriod = {
   kind: "month" | "quarter";
@@ -78,8 +82,15 @@ export type ClientSnapshot = {
   /** Missing on snapshots published before the stored periods (they show "the 30 days before"). */
   period?: SnapshotPeriod;
   sections: SnapshotSection[];
-  /** Updates our team posted to the client in Basecamp during the period. */
+  /** Our Basecamp posts from the period that a strategist ticked to show. Nothing shows unless ticked. */
   work: SnapshotWorkItem[];
+  /**
+   * Every post of ours in the period, ticked or not, for the preview's picker.
+   * Internal: stripped before a snapshot is published.
+   */
+  workChoices?: SnapshotWorkChoice[];
+  /** Who last saved the ticks for this period, and when; null when nobody has yet. Internal. */
+  workPicks?: { updatedAt: string; updatedBy: string } | null;
   /** Why a section is missing, in words for us, not the client. */
   omitted: string[];
   /**
@@ -405,7 +416,14 @@ function easternDay(iso: string): string {
   );
 }
 
-async function work(admin: SupabaseClient, clientId: number, period: ReportPeriod, omitted: string[]): Promise<SnapshotWorkItem[]> {
+/** Only the ticked posts, newest first, in the shape the client sees. */
+export function pickedWork(choices: SnapshotWorkChoice[]): SnapshotWorkItem[] {
+  return choices.filter((choice) => choice.picked).map(({ date, author, thread, excerpt, url }) => ({ date, author, thread, excerpt, url }));
+}
+
+type WorkCandidate = SnapshotWorkItem & { recordingId: number };
+
+async function work(admin: SupabaseClient, clientId: number, period: ReportPeriod, omitted: string[]): Promise<WorkCandidate[]> {
   // Our posts dated inside the period. The read goes back from today far
   // enough to reach the period's first day, then is trimmed to the period.
   const days = Math.min(365, Math.ceil((Date.now() - Date.parse(`${period.start}T00:00:00Z`)) / 86_400_000) + 2);
@@ -421,6 +439,7 @@ async function work(admin: SupabaseClient, clientId: number, period: ReportPerio
             return day >= period.start && day <= period.end;
           })
           .map((post) => ({
+            recordingId: post.recording_id,
             date: post.at,
             author: post.author.split("|")[0].trim().split(/\s+/)[0],
             thread: thread.title,
@@ -428,7 +447,7 @@ async function work(admin: SupabaseClient, clientId: number, period: ReportPerio
             url: thread.url,
           })),
       )
-      .sort((a, b) => b.date.localeCompare(a.date));
+      .sort((a, b) => b.date.localeCompare(a.date) || b.recordingId - a.recordingId);
   } catch (error) {
     if (error instanceof PoobahError && error.status === 404) {
       omitted.push("Our work: no Basecamp project is linked to this client.");
@@ -439,6 +458,29 @@ async function work(admin: SupabaseClient, clientId: number, period: ReportPerio
 }
 
 type ClientRow = PullClient & { public_name: string | null; orm: string | null; report_cadence?: string | null };
+
+/** The period a snapshot shows: the picked month (or its quarter), else the newest settled one. */
+export function snapshotPeriodFor(reportCadence: string | null | undefined, month: MonthKey | undefined, today: string): ReportPeriod {
+  const cadence = parseCadence(reportCadence);
+  return month ? periodForMonth(month, cadence) : defaultSnapshotPeriod(cadence, today);
+}
+
+/**
+ * The posts of ours a strategist can tick for a client's period: the same list
+ * the snapshot is built from, so a save can be checked against it.
+ */
+export async function loadWorkCandidates(
+  admin: SupabaseClient,
+  clientId: number,
+  options: { month?: MonthKey } = {},
+): Promise<{ period: ReportPeriod; recordingIds: number[] }> {
+  const { data: client, error } = await admin.from("clients").select("id,report_cadence").eq("id", clientId).maybeSingle();
+  if (error) throw new Error(`Client: ${error.message}`);
+  if (!client) throw new PoobahError(`No client with id ${clientId}.`, 404);
+  const period = snapshotPeriodFor(client.report_cadence as string | null, options.month, todayEastern());
+  const candidates = await work(admin, clientId, period, []);
+  return { period, recordingIds: candidates.map((candidate) => candidate.recordingId) };
+}
 
 /**
  * The snapshot for a client's stored period: `month` picks the month (or, for
@@ -460,8 +502,7 @@ export async function loadClientSnapshot(
     if (!client) throw new PoobahError(`No client with id ${clientId}.`, 404);
 
     const today = todayEastern();
-    const cadence = parseCadence(client.report_cadence);
-    const period = options.month ? periodForMonth(options.month, cadence) : defaultSnapshotPeriod(cadence, today);
+    const period = snapshotPeriodFor(client.report_cadence, options.month, today);
     const stored = await loadStoredReportInputs(admin, client, period, today);
     const omitted: string[] = [];
     const problems = periodProblems(stored, omitted);
@@ -469,7 +510,7 @@ export async function loadClientSnapshot(
     // Social: every stored day from the period before's start to this period's last.
     const socialStart = storedSocialDatesForPeriod(previousPeriod(period)).baseline;
     const socialEnd = storedSocialDatesForPeriod(period).last;
-    const [socialRows, l, items] = await Promise.all([
+    const [socialRows, l, candidates, picks] = await Promise.all([
       fetchAllRows<SocialDailySnapshot>(
         (from, to) =>
           admin
@@ -485,7 +526,14 @@ export async function loadClientSnapshot(
       ),
       listing(admin, clientId, client.orm, period, stored.title, stored.comparisonTitle, omitted),
       work(admin, clientId, period, omitted),
+      // A failed read of the ticks blocks publishing rather than showing an empty "What we did".
+      readWorkPicks(admin, clientId, period).catch((error: unknown) => {
+        problems.push(error instanceof Error ? error.message : "Could not read the ticked posts.");
+        return null;
+      }),
     ]);
+    const ticked = new Set(picks?.recordingIds ?? []);
+    const workChoices: SnapshotWorkChoice[] = candidates.map((candidate) => ({ ...candidate, picked: ticked.has(candidate.recordingId) }));
     const w = websiteSection(stored, omitted);
     const s = searchSection(stored, problems);
     const a = adsSection(stored, omitted);
@@ -505,7 +553,9 @@ export async function loadClientSnapshot(
         reportMonth: monthKeyOf(period.end),
       },
       sections: [w, s, a, so, l].filter((section): section is SnapshotSection => Boolean(section)),
-      work: items,
+      work: pickedWork(workChoices),
+      workChoices,
+      workPicks: picks ? { updatedAt: picks.updatedAt, updatedBy: picks.updatedBy } : null,
       omitted,
       problems,
     };

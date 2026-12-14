@@ -45,9 +45,13 @@ export async function publishSnapshot(admin: SupabaseClient, clientId: number, e
   const snapshot = await loadClientSnapshot(admin, clientId);
   const blocker = publishBlocker(snapshot);
   if (blocker) throw new Error(`Not published: ${blocker}`);
+  // The picker's list (every post, ticked or not) is for us; the client copy keeps only the ticked posts.
+  const { workChoices: _choices, workPicks: _picks, ...clientCopy } = snapshot;
+  void _choices;
+  void _picks;
   const { data, error } = await admin
     .from("client_snapshot_publications")
-    .insert({ client_id: clientId, snapshot, published_by_email: email })
+    .insert({ client_id: clientId, snapshot: clientCopy, published_by_email: email })
     .select("id,snapshot,published_at,published_by_email")
     .single();
   if (error || !data) failed("Could not publish", error);
