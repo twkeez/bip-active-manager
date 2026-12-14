@@ -128,9 +128,12 @@ function headline(metric: SnapshotMetric): string {
 export function buildSnapshotEmail(snapshot: ClientSnapshot, url: string, monthLabel: string): { subject: string; body: string } {
   const picks: SnapshotMetric[] = [];
   const want: [string, string][] = [
+    // Leads first; the older labels are for snapshots published before Dec 2026.
+    ["ads", "Leads"],
     ["ads", "Calls from your ads"],
     ["ads", "Leads (calls and forms)"],
     ["website", "Visitors"],
+    ["search", "Clicks from Google search"],
     ["listing", "Google reviews"],
     ["social", "Facebook followers"],
   ];
@@ -172,7 +175,9 @@ export async function sendSnapshotEmail(
   if (!publication) throw new Error("Publish the snapshot first: the email links to the published version.");
   // The email names the month the snapshot mostly covers, the same month its
   // report is marked sent for: published Dec 3, it is November's snapshot.
-  const reportMonth = snapshotReportMonth(publication.published_at);
+  // Snapshots from the stored periods carry their own month; older ones are
+  // dated by when they were published.
+  const reportMonth = publication.snapshot.period?.reportMonth ?? snapshotReportMonth(publication.published_at);
   // Sending marks that month's report Sent, which waits until its summary and
   // next steps are approved or cleared. Checked before anything goes out.
   const summary = await loadMonthSummary(admin, clientId, reportMonth);
@@ -180,7 +185,7 @@ export async function sendSnapshotEmail(
   const blocked = summaryBlocksProgress(summary.summary, reportMonth);
   if (blocked) throw new Error(`Not sent: ${blocked}`);
   const { linkId, url } = await emailLinkUrl(admin, clientId, sender.email);
-  const email = buildSnapshotEmail(publication.snapshot, url, monthName(reportMonth));
+  const email = buildSnapshotEmail(publication.snapshot, url, publication.snapshot.period?.title ?? monthName(reportMonth));
   const log = (status: "sent" | "failed", error: string | null) =>
     admin.from("client_snapshot_sends").insert({
       client_id: clientId,

@@ -2,7 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import PortalControls from "@/components/client-snapshot/portal-controls";
 import SnapshotView from "@/components/client-snapshot/snapshot-view";
 import { getProfile } from "@/lib/auth/profile";
-import { loadClientSnapshot } from "@/lib/client-snapshot/load";
+import { loadClientSnapshot, publishBlocker } from "@/lib/client-snapshot/load";
+import { isMonthKey } from "@/lib/reporting/monthly";
 import { PoobahError } from "@/lib/poobah/validate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -15,7 +16,13 @@ export const dynamic = "force-dynamic";
  * client yet. The banner is for us; everything below it is what the client
  * would see.
  */
-export default async function ClientSnapshotPreviewPage({ params }: { params: Promise<{ clientId: string }> }) {
+export default async function ClientSnapshotPreviewPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ clientId: string }>;
+  searchParams: Promise<{ month?: string }>;
+}) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -27,7 +34,9 @@ export default async function ClientSnapshotPreviewPage({ params }: { params: Pr
   const { clientId } = await params;
   const id = Number(clientId);
   if (!Number.isInteger(id) || id <= 0) notFound();
-  const snapshot = await loadClientSnapshot(createAdminClient(), id).catch((error: unknown) => {
+  // ?month=2026-11 shows that month (or its quarter); publishing always uses the newest settled one.
+  const { month } = await searchParams;
+  const snapshot = await loadClientSnapshot(createAdminClient(), id, isMonthKey(month) ? { month } : {}).catch((error: unknown) => {
     if (error instanceof PoobahError && error.status === 404) notFound();
     throw error;
   });
@@ -36,10 +45,27 @@ export default async function ClientSnapshotPreviewPage({ params }: { params: Pr
     <div className="space-y-6 p-4 sm:p-8">
       <div className="mx-auto max-w-3xl space-y-1 rounded-xl border border-bip-border bg-bip-fill px-4 py-3 text-xs text-bip-muted">
         <p className="font-medium text-bip-text">Preview only: the client cannot see this page.</p>
+        {snapshot.period && (
+          <p>
+            Numbers are the monthly report&rsquo;s stored {snapshot.period.kind === "quarter" ? "quarter" : "month"},{" "}
+            {snapshot.period.title}, compared with {snapshot.period.comparisonTitle}.
+          </p>
+        )}
         <p>
-          &ldquo;What we did&rdquo; lists our own Basecamp posts to this client from the last 30 days (threads named INTERNAL are left out).
+          &ldquo;What we did&rdquo; lists our own Basecamp posts to this client dated in that period (threads named INTERNAL are left out).
           Check none are private notes before this goes to clients.
         </p>
+        {isMonthKey(month) && <p>You picked a month to look at. Publish always freezes the newest settled period.</p>}
+        {(snapshot.problems ?? []).length > 0 && (
+          <div className="text-[var(--danger-fg)]">
+            <p className="font-medium">Can&rsquo;t be published yet:</p>
+            <ul className="list-disc pl-4">
+              {(snapshot.problems ?? []).map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {snapshot.incomplete && (
           <p className="text-[var(--danger-fg)]">
             Some data behind this page was cut short (see Data health). It would not be shown to the client like this.
@@ -53,7 +79,7 @@ export default async function ClientSnapshotPreviewPage({ params }: { params: Pr
           </ul>
         )}
       </div>
-      <PortalControls clientId={id} incomplete={snapshot.incomplete} />
+      <PortalControls clientId={id} incomplete={publishBlocker(snapshot) !== null} />
       <SnapshotView snapshot={snapshot} />
     </div>
   );
