@@ -1,0 +1,84 @@
+/* Client Snapshot in the Review Pulse look (components/review-pulse/
+   review-pulse.module.css, the approved mock-up of Dec 10, 2026): Beyond
+   Indigo Pets navy #264F91, blue #006BB5, the blue-to-magenta rule, Arial.
+   Always light, on purpose: a client's page should look the same everywhere,
+   whatever theme the person viewing it inside BIP Control uses. */
+
+.snap {
+  --bg: #ffffff;
+  --ink: #1f2633;
+  --mute: #5c6677;
+  --rule: #d9e0ec;
+  --soft: #eef2f8;
+  --navy: #264f91;
+  --blue: #006bb5;
+  --mag: #b5177e;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.55 Arial, Helvetica, sans-serif;
+  overflow-x: clip;
+}
+.snap * { box-sizing: border-box; min-width: 0; }
+
+.band { padding: clamp(22px, 3.2vw, 40px) clamp(16px, 4vw, 44px); }
+.in { max-width: 960px; margin: 0 auto; }
+.rule { height: 6px; background: linear-gradient(90deg, #006bb5, #b5177e); }
+
+.headerBand { padding-block: 14px; }
+.mark { font-weight: 700; font-size: 20px; color: var(--navy); letter-spacing: -0.01em; line-height: 1.25; }
+.mark b { color: var(--mag); }
+.mark small { display: block; font-weight: 400; font-size: 13px; color: var(--blue); }
+
+.hero { background: var(--navy); color: #fff; }
+.kicker { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #c9d8f2; }
+.hero h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 8px; text-wrap: balance; }
+.when { margin: 0; color: #c9d8f2; }
+
+.section + .section { border-top: 1px solid var(--rule); }
+.secHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 0 0 16px; }
+.sec { font-size: clamp(22px, 2.4vw, 28px); line-height: 1.1; letter-spacing: -0.02em; margin: 0; color: var(--navy); text-wrap: balance; }
+.secPeriod { margin: 0; font-size: 14px; color: var(--mute); }
+.lede { color: var(--mute); margin: -8px 0 16px; font-size: 15px; }
+
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.tile { background: var(--soft); border-radius: 12px; padding: 14px 16px; }
+.tileLabel { margin: 0; font-size: 14px; color: var(--mute); }
+.tileValue { margin: 2px 0 2px; font-size: 28px; line-height: 1.15; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.change { margin: 0; font-size: 13px; color: var(--mute); }
+.up { color: var(--blue); font-weight: 700; }
+.down { color: var(--mag); font-weight: 700; }
+.flat { font-weight: 700; }
+
+.details { list-style: none; margin: 16px 0 0; padding: 0; font-size: 15px; }
+.details li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.details span:first-child { color: var(--mute); }
+.details span:last-child { text-align: right; font-weight: 700; }
+.foot { font-size: 13px; color: var(--mute); margin: 12px 0 0; max-width: 75ch; }
+
+.work { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.work li { border-left: 3px solid var(--mag); padding: 2px 0 2px 14px; }
+.workMeta { margin: 0; font-size: 13px; color: var(--mute); }
+.workText { margin: 3px 0 0; overflow-wrap: anywhere; }
+.workLink { display: inline-block; margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--blue); text-decoration: none; }
+.workLink:hover { text-decoration: underline; }
+
+.footer { text-align: center; color: var(--mute); }
+.footer p { margin: 0 0 10px; }
+.help {
+  display: inline-flex; align-items: center; min-height: 42px; padding: 0 18px; margin: 0 0 10px; border-radius: 21px;
+  background: var(--navy); color: #fff; font-weight: 700; font-size: 15px; text-decoration: none;
+}
+.help:hover { background: var(--blue); }
+.small { font-size: 13px; }
+.tagline { font-size: 13px; font-weight: 700; color: var(--navy); }
+
+/* BIP Control's base styles set heading fonts and colours directly;
+   restate the look over them. */
+.snap h1, .snap h2 { font-family: inherit; color: inherit; font-weight: 700; }
+.hero h1 { color: #fff; }
+.snap h2.sec { color: var(--navy); }
+
+@media (max-width: 640px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tileValue { font-size: 24px; }
+}

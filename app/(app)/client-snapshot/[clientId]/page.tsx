@@ -91,7 +91,9 @@ export default async function ClientSnapshotPreviewPage({
         />
       )}
       <PortalControls clientId={id} incomplete={publishBlocker(snapshot) !== null} />
-      <SnapshotView snapshot={snapshot} />
+      <div className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-bip-border">
+        <SnapshotView snapshot={snapshot} />
+      </div>
     </div>
   );
 }
