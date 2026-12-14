@@ -11,7 +11,10 @@
 --     3 days stays as a "previous period" copy, with its pages and daily
 --     numbers whole but only the client's tracked keywords kept among its
 --     searches (the report reads nothing else from it). Everything else goes.
---   Google Analytics: only the newest copy is read. Keep it and the last 7 days.
+--   Google Analytics: only the newest finished copy is read (client page,
+--     monthly reports, Client Snapshot, Coal Mines). Each copy already holds
+--     both the last 30 days and the 31 days before, so nothing needs an older
+--     copy. Keep the newest only (Tom, Dec 14).
 --   Google Ads: Client Snapshot reads 75 days, reports the 30 days before the
 --     newest. Keep 90 days, and always the newest.
 --   Job log: Coal Mines reads the last 7 days. Keep 60.
@@ -132,10 +135,11 @@ begin
   )
   select count(*) into gsc_signal_rows from gone;
 
-  -- 3. Google Analytics: newest finished copy per client, plus the last 7 days.
+  -- 3. Google Analytics: newest finished copy per client only (copies from the
+  --    last 36 hours also stay, so a sync in progress is never touched).
   select coalesce(array_agg(id), '{}') into ga4_ids from (
     select g.id from client_ga4_snapshots g
-    where g.created_at < now() - interval '7 days'
+    where g.created_at < now() - interval '36 hours'
       and g.id not in (
         select distinct on (client_id) id from client_ga4_snapshots
         where run_status = 'completed' order by client_id, created_at desc)
@@ -185,7 +189,7 @@ begin
                                     where kt.client_id = s.client_id
                                       and lower(trim(kt.keyword)) = lower(trim(q.query))));
   select count(*) into left_ga4 from client_ga4_snapshots g
-    where g.created_at < now() - interval '7 days'
+    where g.created_at < now() - interval '36 hours'
       and g.id not in (select distinct on (client_id) id from client_ga4_snapshots
                        where run_status = 'completed' order by client_id, created_at desc);
   select count(*) into left_ads from client_ads_snapshots a
