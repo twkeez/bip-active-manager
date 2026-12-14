@@ -273,6 +273,13 @@ export async function runGoogleAdsSync(
   rawCustomerId: string,
   startDate: string,
   endDate: string,
+  /**
+   * auctionInsights false skips the competitor (auction insights) query.
+   * Google refuses it for every account on our developer token (403, seen
+   * Dec 14 2026), so the stored report pull no longer asks (Tom, Dec 14:
+   * "Yes, drop it").
+   */
+  { auctionInsights: readAuctionInsights = true }: { auctionInsights?: boolean } = {},
 ): Promise<AdsSyncResult> {
   const { customerId, apiVersion, ctx } = await createSearchStreamContext(rawCustomerId);
 
@@ -353,53 +360,55 @@ export async function runGoogleAdsSync(
   // the part couldn't be read instead of showing an empty list as "none".
   const partErrors: AdsPartError[] = [];
   const auctionInsights: AdsAuctionInsightRow[] = [];
-  try {
-    const auctionQuery = `
-      SELECT
-        campaign.id,
-        campaign.name,
-        segments.auction_insight_domain,
-        metrics.auction_insight_search_impression_share,
-        metrics.auction_insight_search_overlap_rate,
-        metrics.auction_insight_search_position_above_rate,
-        metrics.auction_insight_search_outranking_share
-      FROM campaign
-      WHERE segments.date BETWEEN '${startDate}' AND '${endDate}'
-      ORDER BY metrics.auction_insight_search_impression_share DESC
-    `;
-    auctionInsights.push(
-      ...(await searchStream(ctx, auctionQuery, (row) => {
-        const domain = row.segments?.auctionInsightDomain?.trim();
-        if (!domain) return null;
-        return {
-          campaign_id: String(row.campaign?.id ?? ""),
-          campaign_name: row.campaign?.name ?? "Unnamed campaign",
-          domain,
-          impression_share:
-            typeof row.metrics?.auctionInsightSearchImpressionShare === "number"
-              ? row.metrics.auctionInsightSearchImpressionShare
-              : null,
-          overlap_rate:
-            typeof row.metrics?.auctionInsightSearchOverlapRate === "number"
-              ? row.metrics.auctionInsightSearchOverlapRate
-              : null,
-          position_above_rate:
-            typeof row.metrics?.auctionInsightSearchPositionAboveRate === "number"
-              ? row.metrics.auctionInsightSearchPositionAboveRate
-              : null,
-          top_of_page_rate:
-            typeof row.metrics?.auctionInsightSearchTopOfPageRate === "number"
-              ? row.metrics.auctionInsightSearchTopOfPageRate
-              : null,
-          outranking_share:
-            typeof row.metrics?.auctionInsightSearchOutrankingShare === "number"
-              ? row.metrics.auctionInsightSearchOutrankingShare
-              : null,
-        };
-      })),
-    );
-  } catch (error) {
-    partErrors.push({ part: "auction_insights", message: errorMessage(error) });
+  if (readAuctionInsights) {
+    try {
+      const auctionQuery = `
+        SELECT
+          campaign.id,
+          campaign.name,
+          segments.auction_insight_domain,
+          metrics.auction_insight_search_impression_share,
+          metrics.auction_insight_search_overlap_rate,
+          metrics.auction_insight_search_position_above_rate,
+          metrics.auction_insight_search_outranking_share
+        FROM campaign
+        WHERE segments.date BETWEEN '${startDate}' AND '${endDate}'
+        ORDER BY metrics.auction_insight_search_impression_share DESC
+      `;
+      auctionInsights.push(
+        ...(await searchStream(ctx, auctionQuery, (row) => {
+          const domain = row.segments?.auctionInsightDomain?.trim();
+          if (!domain) return null;
+          return {
+            campaign_id: String(row.campaign?.id ?? ""),
+            campaign_name: row.campaign?.name ?? "Unnamed campaign",
+            domain,
+            impression_share:
+              typeof row.metrics?.auctionInsightSearchImpressionShare === "number"
+                ? row.metrics.auctionInsightSearchImpressionShare
+                : null,
+            overlap_rate:
+              typeof row.metrics?.auctionInsightSearchOverlapRate === "number"
+                ? row.metrics.auctionInsightSearchOverlapRate
+                : null,
+            position_above_rate:
+              typeof row.metrics?.auctionInsightSearchPositionAboveRate === "number"
+                ? row.metrics.auctionInsightSearchPositionAboveRate
+                : null,
+            top_of_page_rate:
+              typeof row.metrics?.auctionInsightSearchTopOfPageRate === "number"
+                ? row.metrics.auctionInsightSearchTopOfPageRate
+                : null,
+            outranking_share:
+              typeof row.metrics?.auctionInsightSearchOutrankingShare === "number"
+                ? row.metrics.auctionInsightSearchOutrankingShare
+                : null,
+          };
+        })),
+      );
+    } catch (error) {
+      partErrors.push({ part: "auction_insights", message: errorMessage(error) });
+    }
   }
 
   let keywordQuality: AdsKeywordQualityRow[] = [];

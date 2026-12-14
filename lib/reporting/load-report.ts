@@ -261,6 +261,9 @@ export async function loadReportForClient(
   const previousAdsSnapshot = stored.previousAdsSnapshot;
   const ga4Snapshot = stored.ga4Snapshot;
 
+  // Competitor (auction insights) numbers are not stored: Google refuses them
+  // for every account, and Tom dropped them (Dec 14 2026). Their cards would
+  // only read "Not available", so the client report leaves them out.
   const kpis = buildReportingKpis({
     adsSnapshot,
     metaAdsSnapshot,
@@ -285,7 +288,7 @@ export async function loadReportForClient(
     lighthouseFetchedAt: lighthouse?.fetched_at ?? null,
     crawlUpdatedAt: crawlSnapshot?.updated_at ?? null,
     periodLabel: stored.title,
-  });
+  }).filter((card) => !card.id.startsWith("ads-auction-"));
   const report = buildClientReportModel({
     client,
     generatedAt: new Date().toISOString(),

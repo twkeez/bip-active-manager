@@ -76,17 +76,19 @@ type ExistingSource = {
 };
 
 /**
- * Google Ads data version. 2 (Dec 14 2026, reports step 2): also keeps the
- * competitor (auction insights) and keyword quality numbers the report shows.
- * A complete pull stored before that is pulled once more to add them.
+ * Google Ads data version. 2 (Dec 14 2026): also kept auction insights and
+ * keyword quality. 3 (Dec 14 2026): auction insights are no longer asked for,
+ * because Google refuses them for every account (Tom: "Yes, drop it"). An Ads
+ * pull stored under an older version, complete or not, is pulled once more.
  */
-export const ADS_DATA_VERSION = 2;
+export const ADS_DATA_VERSION = 3;
 
-/** Whether a complete pull is from before the current data version and should be pulled again. */
+/** Whether an Ads pull is from before the current data version and should be pulled again. */
 export function needsUpgrade(
   existing: Pick<ExistingSource, "status" | "attempts" | "source" | "version"> | undefined,
 ): boolean {
-  if (!existing || existing.status !== "completed" || existing.source !== "google_ads") return false;
+  if (!existing || existing.source !== "google_ads") return false;
+  if (existing.status !== "completed" && existing.status !== "partial") return false;
   // Bounded: an upgrade that keeps failing stops after MAX_ATTEMPTS more tries.
   return Number(existing.version ?? 1) < ADS_DATA_VERSION && existing.attempts < MAX_ATTEMPTS * 2;
 }
@@ -165,7 +167,7 @@ async function pullSearchConsole(client: PullClient, period: ReportPeriod): Prom
 
 async function pullGoogleAds(client: PullClient, period: ReportPeriod): Promise<PullOutcome> {
   const customerId = normalizeCustomerId(client.ads_customer_id ?? "");
-  const sync = await runGoogleAdsSync(customerId, period.start, period.end);
+  const sync = await runGoogleAdsSync(customerId, period.start, period.end, { auctionInsights: false });
   const partial = describePartErrors(sync.partErrors);
   return {
     status: partial ? "partial" : "completed",
@@ -177,8 +179,6 @@ async function pullGoogleAds(client: PullClient, period: ReportPeriod): Promise<
       version: ADS_DATA_VERSION,
       totals: sync.totals,
       campaigns: sync.campaigns,
-      // Kept as the nightly sync keeps them: the report's competitor numbers.
-      auctionInsights: sync.auctionInsights,
       keywordQuality: sync.keywordQuality,
       calls: sync.calls,
       // Google keeps crediting conversions to the day of the click, so these
@@ -203,7 +203,16 @@ export type ReportPeriodPullSummary = ClientSyncSummary & {
 
 export async function runReportPeriodPull(
   admin: SupabaseClient,
-  { startedAt = Date.now(), today = todayEastern() }: { startedAt?: number; today?: string } = {},
+  {
+    startedAt = Date.now(),
+    today = todayEastern(),
+    onlySources,
+  }: {
+    startedAt?: number;
+    today?: string;
+    /** Pull only these sources (an admin's pull of Google Ads alone); all when left out. */
+    onlySources?: readonly ReportSource[];
+  } = {},
 ): Promise<ReportPeriodPullSummary> {
   const periods = periodsDue(today);
   const { data: clientRows, error: clientsError } = await admin
@@ -263,6 +272,7 @@ export async function runReportPeriodPull(
       const header = headerFor(client.id, period);
       if (!header) continue;
       for (const source of sources) {
+        if (onlySources && !onlySources.includes(source)) continue;
         if (needsPull(stored.get(existingKey(header.id, source)))) {
           work.push({ client, period, periodId: header.id, source });
         }

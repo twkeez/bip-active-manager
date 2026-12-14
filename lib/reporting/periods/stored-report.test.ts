@@ -43,8 +43,8 @@ const search = (period: { start: string; end: string }, clicks: number[]) =>
     pageRows: [{ key: "https://testvet.com/", clicks: 40, impressions: 400, ctr: 0.1, position: 4 }],
     queryRows: [{ key: "vet near me", clicks: 12, impressions: 100, ctr: 0.12, position: 3 }],
   });
-const ads = (period: { start: string; end: string }, extra: Record<string, unknown> = { auctionInsights: [] }) =>
-  row("google_ads", period, { totals: { clicks: 50, cost: 200 }, campaigns: [], calls: [], version: 2, ...extra });
+const ads = (period: { start: string; end: string }, extra: Record<string, unknown> = {}) =>
+  row("google_ads", period, { totals: { clicks: 50, cost: 200 }, campaigns: [], calls: [], version: 3, ...extra });
 
 describe("buildStoredReportInputs", () => {
   it("is ready when every source the client has is stored for the period", () => {
@@ -170,18 +170,17 @@ describe("buildStoredReportInputs", () => {
     ]);
   });
 
-  it("notes an Ads pull stored before competitor numbers were kept", () => {
+  it("uses an Ads pull with no competitor numbers, with no note", () => {
     const result = buildStoredReportInputs({
       client: { ...client, ga4_property_id: null, sc_url: null },
       period: november,
-      current: [ads(november, {})],
+      current: [ads(november)],
       previous: [ads(october)],
       today: settled,
     });
     expect(result.ready).toBe(true);
-    expect(result.notes).toEqual([
-      "This Google Ads pull was stored before competitor (auction) numbers were kept, so they show as not available.",
-    ]);
+    expect(result.notes).toEqual([]);
+    expect(result.adsSnapshot?.auction_insights).toBeUndefined();
   });
 
   it("says a month that isn't over, or is still settling, has no numbers yet", () => {

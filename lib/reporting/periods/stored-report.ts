@@ -71,7 +71,6 @@ type StoredAds = {
   endDate: string;
   totals: AdsSnapshot["totals"];
   campaigns: AdsSnapshot["campaigns"];
-  auctionInsights?: AdsSnapshot["auction_insights"];
   keywordQuality?: AdsSnapshot["keyword_quality"];
   calls?: AdsSnapshot["calls"];
 };
@@ -160,7 +159,6 @@ function adsSnapshotFrom(row: StoredSourceRow, clientId: number): AdsSnapshot {
     error_message: null,
     totals: data.totals,
     campaigns: data.campaigns ?? [],
-    auction_insights: data.auctionInsights,
     keyword_quality: data.keywordQuality,
     calls: data.calls,
     created_at: row.pulled_at,
@@ -296,9 +294,6 @@ export function buildStoredReportInputs(input: {
   const previousAdsSnapshot = adsBeforeRow ? adsSnapshotFrom(adsBeforeRow, client.id) : null;
   if (adsSnapshot && !previousAdsSnapshot) {
     notes.push(`Google Ads for ${comparisonTitle} isn't stored, so Ads shows no comparison.`);
-  }
-  if (adsRow && adsSnapshot && (adsRow.data as StoredAds).auctionInsights === undefined) {
-    notes.push("This Google Ads pull was stored before competitor (auction) numbers were kept, so they show as not available.");
   }
 
   // Search Console: whole-site totals from the day-by-day numbers, as
