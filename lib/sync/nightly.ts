@@ -59,7 +59,7 @@ const numericGa4Property = (client: ClientRow) => clientGa4Property(client);
  * Search Console answers 403 for a property our credentials are not verified
  * on, which is the state most of the roster is in.
  */
-function isBlocked(message: string): boolean {
+export function isBlocked(message: string): boolean {
   return (
     /\b403\b/.test(message) ||
     /sufficient permission|permission_denied|forbidden|unauthorized|not have access/i.test(message) ||

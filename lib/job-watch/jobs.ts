@@ -74,6 +74,16 @@ export const WATCHED_JOBS: WatchedJob[] = [
     watchedFrom: "2026-12-01T07:00:00Z",
   },
   { key: "master-sheet", name: "Master Sheet roster refresh", schedule: "every morning", overdueAfterHours: 26 },
+  // Daily at 11:30 UTC: pulls each settled month and quarter once, for
+  // reports (lib/reporting/periods/pull.ts). Most mornings nothing is due.
+  // watchedFrom is its first scheduled run after go-live.
+  {
+    key: "report-periods",
+    name: "Stored report periods",
+    schedule: "every morning; last month is pulled on the 5th",
+    overdueAfterHours: 26,
+    watchedFrom: "2026-12-15T11:30:00Z",
+  },
   { key: "job-watch", name: "Job watchdog", schedule: "hourly", overdueAfterHours: 3 },
   // Mondays 11:20 UTC (7:20 AM Eastern in summer, 6:20 AM in winter): a week plus slack.
   { key: "help-desk-report", name: "Help Desk Report", schedule: "weekly, Monday morning", overdueAfterHours: 170 },

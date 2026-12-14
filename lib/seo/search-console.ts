@@ -309,7 +309,9 @@ async function fetchDailyTrend(
   const response = await gscFetch(endpoint, {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ startDate, endDate, dimensions: ["date"], rowLimit: 90 }),
+    // One row per day: 400 covers a quarter (92 days) or a year with room to
+    // spare. This was 90, which would have cut a quarter's last days off.
+    body: JSON.stringify({ startDate, endDate, dimensions: ["date"], rowLimit: 400 }),
     cache: "no-store",
   });
   // Used to return [] here, stored as "no search traffic" (found 2026-09-28).
@@ -438,7 +440,10 @@ export async function runSearchConsoleSync(
   startDate: string,
   endDate: string,
   userAccessToken?: string,
+  /** Sitemaps describe the site today; a stored past period skips them. */
+  options: { sitemaps?: boolean } = {},
 ): Promise<GscSyncResult> {
+  const wantSitemaps = options.sitemaps ?? true;
   const requestedPropertyUrl = normalizePropertyUrl(rawPropertyUrl, fallbackWebsite);
   if (!requestedPropertyUrl) {
     throw new Error("Search Console property URL is required.");
@@ -497,7 +502,7 @@ export async function runSearchConsoleSync(
     fetchSearchAnalytics(accessToken, propertyUrl, startDate, endDate, "page"),
     fetchSearchAnalytics(accessToken, propertyUrl, startDate, endDate, "query"),
     optional(fetchDailyTrend(accessToken, propertyUrl, startDate, endDate)),
-    optional(fetchSitemaps(accessToken, propertyUrl)),
+    wantSitemaps ? optional(fetchSitemaps(accessToken, propertyUrl)) : Promise.resolve(null),
   ]);
   return {
     propertyUrl,
