@@ -24,6 +24,11 @@ import {
   readStoredClientListHref,
 } from "@/lib/clients/client-list-view-state";
 import { norm } from "@/lib/clients/service-active";
+import {
+  clientConnections,
+  connectionSummary,
+  type ClientConnection,
+} from "@/lib/clients/connections-needed";
 import { searchConsoleNote, searchConsoleNotConnected } from "@/lib/seo/search-console-access";
 import { clientPlanSummary } from "@/lib/services/client-plan";
 import SheetFixForm from "@/components/clients/sheet-fix-form";
@@ -346,7 +351,8 @@ function ModuleTile({
 
 type SyncJob = {
   label: string;
-  requiredField: string | null;
+  /** The connection this refresh reads; null when it has none of its own (social). */
+  connection: ClientConnection | null | undefined;
   lastSyncedAt: string | null;
   /** Why it can't sync (e.g. Search Console not connected), shown instead of "synced …". */
   note?: string | null;
@@ -455,16 +461,18 @@ function ConnectionsDrawer({
         <DrawerSectionLabel>Last nightly refresh</DrawerSectionLabel>
         <div className="flex flex-col">
           {jobs.map((job) => {
-            const configured = job.requiredField
-              ? Boolean(
-                  norm(
-                    (client as unknown as Record<string, string | null>)[
-                      job.requiredField
-                    ],
-                  ),
-                )
-              : true;
+            const connection = job.connection ?? null;
             const synced = agoLabel(job.lastSyncedAt) ?? "never";
+            // A refresh the client's services don't use reads "not needed",
+            // not a stale-looking date (Business Profile refreshes run for
+            // reputation clients only).
+            const status = !connection
+              ? synced
+              : connection.notNeededReason
+                ? connection.notNeededReason
+                : connection.connected
+                  ? synced
+                  : `Not connected`;
             return (
               <div
                 key={job.label}
@@ -474,11 +482,14 @@ function ConnectionsDrawer({
                 <p style={{ color: T.ink }} className="text-[12.5px] font-semibold">
                   {job.label}
                 </p>
-                {configured && job.note ? (
+                {job.note && connection?.needed !== false ? (
                   <p className="text-right text-[11px] text-amber-700">{job.note}</p>
                 ) : (
-                  <p style={{ color: T.faint }} className="text-right text-[11px]">
-                    {configured ? synced : `Needs ${job.requiredField}`}
+                  <p
+                    style={{ color: connection?.needed && !connection.connected ? undefined : T.faint }}
+                    className={`text-right text-[11px] ${connection?.needed && !connection.connected ? "text-amber-700" : ""}`}
+                  >
+                    {status}
                   </p>
                 )}
               </div>
@@ -562,20 +573,17 @@ export default function ClientOverview({
   const owner = strategist;
   const commsOk = !client.needs_reply;
 
-  // Connections — the six IDs the team actually wires up.
-  const connectionFields = [
-    client.website,
-    client.sc_url,
-    client.ga4_property_id,
-    client.google_place_id,
-    client.ads_customer_id,
-    client.basecamp_project_id,
-  ];
+  // Connections — only those the client's services need, and only values the
+  // nightly pull can use ("N", "0" and notes count as missing). See
+  // lib/clients/connections-needed.ts.
   // A Search Console address on file isn't a connection if Google refuses us
   // access to it. Website-only clients aren't synced, so they aren't flagged.
   const gscNotConnected = !client.is_website_only && searchConsoleNotConnected(data.gscSnapshot);
-  const connectionsOk = connectionFields.filter((v) => Boolean(norm(v))).length - (gscNotConnected && norm(client.sc_url) ? 1 : 0);
-  const connectionsTotal = connectionFields.length;
+  const connections = clientConnections(client, { searchConsoleRefused: gscNotConnected });
+  const connectionStatus = connectionSummary(connections);
+  const connectionsOk = connectionStatus.connected;
+  const connectionsTotal = connectionStatus.total;
+  const connectionByKey = new Map(connections.map((connection) => [connection.key, connection]));
 
   // Last report
   const lastReportAt = client.last_report_run_at ?? null;
@@ -586,28 +594,28 @@ export default function ClientOverview({
   const jobs: SyncJob[] = [
     {
       label: "Search Console",
-      requiredField: "sc_url",
+      connection: connectionByKey.get("search_console"),
       lastSyncedAt: data.gscSnapshot?.run_status === "failed" ? null : (data.gscSnapshot?.created_at ?? null),
       note: client.is_website_only ? null : searchConsoleNote(data.gscSnapshot),
     },
     {
       label: "GA4",
-      requiredField: "ga4_property_id",
+      connection: connectionByKey.get("ga4"),
       lastSyncedAt: data.ga4Snapshot?.created_at ?? null,
     },
     {
       label: "Google Ads",
-      requiredField: "ads_customer_id",
+      connection: connectionByKey.get("google_ads"),
       lastSyncedAt: data.adsSnapshot?.created_at ?? null,
     },
     {
       label: "Social (Facebook)",
-      requiredField: null,
+      connection: null,
       lastSyncedAt: data.socialDailySnapshots[0]?.created_at ?? null,
     },
     {
       label: "Google Business Profile",
-      requiredField: "google_place_id",
+      connection: connectionByKey.get("business_profile"),
       lastSyncedAt: data.gbpSnapshot?.created_at ?? null,
     },
   ];
@@ -795,8 +803,10 @@ export default function ClientOverview({
               <Dot color={connectionsOk === connectionsTotal ? T.green : T.amber} />
               {connectionsOk} of {connectionsTotal} connected
             </p>
-            {gscNotConnected && (
-              <p className="mt-1.5 text-[11.5px] font-semibold text-amber-700">Search Console not connected</p>
+            {connectionStatus.missing.length > 0 && (
+              <p className="mt-1.5 text-[11.5px] font-semibold text-amber-700">
+                Missing: {connectionStatus.missing.map((connection) => connection.label).join(", ")}
+              </p>
             )}
             <p
               style={{ color: T.primary }}
