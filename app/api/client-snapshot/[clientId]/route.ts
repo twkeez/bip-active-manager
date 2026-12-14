@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { getProfile } from "@/lib/auth/profile";
 import { getRecipients, recentSends, sendSnapshotEmail, setRecipients } from "@/lib/client-snapshot/email";
+import { loadWorkCandidates } from "@/lib/client-snapshot/load";
 import { createLink, latestPublication, listLinks, portalBaseUrl, publishSnapshot, revokeLink } from "@/lib/client-snapshot/portal";
+import { saveWorkPicks, validPicks } from "@/lib/client-snapshot/work-picks";
+import { isMonthKey } from "@/lib/reporting/monthly";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -45,9 +48,15 @@ export async function GET(_request: Request, context: Context) {
   });
 }
 
-/** publish | create_link | revoke_link | set_recipients | send_email */
+/** publish | create_link | revoke_link | set_recipients | send_email | save_work_picks */
 export async function POST(request: Request, context: Context) {
-  const body = (await request.json().catch(() => ({}))) as { action?: string; linkId?: number; recipients?: string };
+  const body = (await request.json().catch(() => ({}))) as {
+    action?: string;
+    linkId?: number;
+    recipients?: string;
+    month?: string;
+    recordingIds?: unknown;
+  };
   return asAdmin(context, async (clientId, email, userId) => {
     const admin = createAdminClient();
     if (body.action === "publish") {
@@ -70,6 +79,12 @@ export async function POST(request: Request, context: Context) {
         report_recorded: sent.report.recorded,
         report_error: sent.report.recorded ? null : sent.report.error,
       };
+    }
+    if (body.action === "save_work_picks") {
+      // The period comes from the same month the page showed; each ticked post must be one of its posts.
+      const { period, recordingIds } = await loadWorkCandidates(admin, clientId, isMonthKey(body.month) ? { month: body.month } : {});
+      const saved = await saveWorkPicks(admin, clientId, period, validPicks(body.recordingIds, recordingIds), email);
+      return { ticked: saved.recordingIds.length, of: recordingIds.length, period_start: period.start };
     }
     if (body.action === "revoke_link") {
       await revokeLink(admin, clientId, Number(body.linkId));

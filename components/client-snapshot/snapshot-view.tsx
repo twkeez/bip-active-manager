@@ -210,16 +210,6 @@ export default function SnapshotView({
           </ul>
         </section>
       )}
-      {snapshot.work.length === 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <SectionHeading title={workTitle} accent={BRAND.pink} />
-          <p className="mt-3 text-sm text-slate-500">
-            {period
-              ? `No updates posted in ${period.title}.`
-              : "No updates posted in the last 30 days."}
-          </p>
-        </section>
-      )}
 
       {sections.map((section) => {
         const accent = SECTION_ACCENT[section.key];

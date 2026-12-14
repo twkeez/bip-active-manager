@@ -39,6 +39,8 @@ type EventRow = {
 };
 
 export type BasecampPost = {
+  /** Basecamp's id for this post (its recording id). */
+  recording_id: number;
   at: string;
   author: string;
   side: "Beyond Indigo" | "client";
@@ -172,6 +174,7 @@ export async function loadBasecampActivity(
       }
     }
     const post: BasecampPost = {
+      recording_id: row.basecamp_recording_id,
       at: row.occurred_at,
       author: row.author_name ?? row.author_email ?? "unknown",
       side,

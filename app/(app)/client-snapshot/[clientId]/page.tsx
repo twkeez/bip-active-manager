@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import PortalControls from "@/components/client-snapshot/portal-controls";
 import SnapshotView from "@/components/client-snapshot/snapshot-view";
+import WorkPicker from "@/components/client-snapshot/work-picker";
 import { getProfile } from "@/lib/auth/profile";
 import { loadClientSnapshot, publishBlocker } from "@/lib/client-snapshot/load";
 import { isMonthKey } from "@/lib/reporting/monthly";
@@ -52,8 +53,8 @@ export default async function ClientSnapshotPreviewPage({
           </p>
         )}
         <p>
-          &ldquo;What we did&rdquo; lists our own Basecamp posts to this client dated in that period (threads named INTERNAL are left out).
-          Check none are private notes before this goes to clients.
+          &ldquo;What we did&rdquo; shows only the posts ticked below, from our own Basecamp posts to this client dated in that period
+          (threads named INTERNAL are left out). With nothing ticked, the section is left off the client&rsquo;s page.
         </p>
         {isMonthKey(month) && <p>You picked a month to look at. Publish always freezes the newest settled period.</p>}
         {(snapshot.problems ?? []).length > 0 && (
@@ -79,6 +80,16 @@ export default async function ClientSnapshotPreviewPage({
           </ul>
         )}
       </div>
+      {snapshot.workChoices && snapshot.period && (
+        <WorkPicker
+          key={snapshot.period.start}
+          clientId={id}
+          month={isMonthKey(month) ? month : null}
+          periodTitle={snapshot.period.title}
+          choices={snapshot.workChoices}
+          savedBy={snapshot.workPicks ?? null}
+        />
+      )}
       <PortalControls clientId={id} incomplete={publishBlocker(snapshot) !== null} />
       <SnapshotView snapshot={snapshot} />
     </div>
