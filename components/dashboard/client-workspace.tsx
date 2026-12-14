@@ -3,14 +3,12 @@ import ClientConnectionsView from "@/components/dashboard/client-connections-vie
 import ClientOverview from "@/components/dashboard/client-overview";
 import type { ClientBackground } from "@/lib/dashboard/load-client-background";
 import type { ClientWorkspaceInitialData } from "@/lib/dashboard/client-workspace-types";
-import type { SeoAuditDue } from "@/lib/site-audit/seo-audit-schedule";
 
 type ClientWorkspaceProps = ClientWorkspaceInitialData & {
   /** "connections" opens the connection IDs screen; anything else is the client page. */
   view: "page" | "connections";
   isAdminUser?: boolean;
   background: ClientBackground | null;
-  seoAuditDue: SeoAuditDue | null;
 };
 
 /**
@@ -22,7 +20,6 @@ export default function ClientWorkspace({
   view,
   isAdminUser = false,
   background,
-  seoAuditDue,
   ...data
 }: ClientWorkspaceProps) {
   if (view === "connections") return <ClientConnectionsView data={data} />;
@@ -31,7 +28,6 @@ export default function ClientWorkspace({
       data={data}
       background={background}
       isAdminUser={isAdminUser}
-      seoAuditDue={seoAuditDue}
     />
   );
 }

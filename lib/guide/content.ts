@@ -93,7 +93,7 @@ export const GUIDE: Guide = {
           purpose: "The client directory, and the way into everything about one client.",
           youCan: [
             "Search by client or strategist, and filter by strategist, status or service",
-            "Open a client to see what needs attention (waiting on a reply, missing connections, report due, SEO audit due), their hours and plan from the tracking sheet, and onboarding research",
+            "Open a client to see what needs attention (waiting on a reply, missing connections, report due), their hours and plan from the tracking sheet, and onboarding research",
             "From a client's page, open their monthly report, or Connections to see when each nightly refresh last ran",
             "On Connections, set the client's IDs, contact, city, tracked keywords and the ZIP codes the monthly rankings scan checks",
             "If a client's services or hours look wrong, press This looks wrong under Plan: it emails the people who keep the tracking sheet",

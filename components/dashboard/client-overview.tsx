@@ -2,7 +2,6 @@
 
 import LowContactToggle from "@/components/clients/low-contact-toggle";
 import { ACCOUNT_STATUS_LABEL, accountStatusOf } from "@/lib/clients/account-status";
-import type { SeoAuditDue } from "@/lib/site-audit/seo-audit-schedule";
 import ClientPracticeProfile from "@/components/dashboard/client-practice-profile";
 import { WEBSITE_STAGES, WEBSITE_STAGE_LABEL, websiteStageOf, type WebsiteStage } from "@/lib/clients/practice-profile";
 import Link from "next/link";
@@ -507,13 +506,10 @@ export default function ClientOverview({
   data,
   background,
   isAdminUser = false,
-  seoAuditDue,
 }: {
   data: ClientWorkspaceInitialData;
   background: ClientBackground | null;
   isAdminUser?: boolean;
-  /** The viewer's own recurring SEO audit for this client, when it's due or past due. */
-  seoAuditDue: SeoAuditDue | null;
 }) {
   const router = useRouter();
   const { client } = data;
@@ -830,21 +826,6 @@ export default function ClientOverview({
                 : "Monthly cadence · none recorded"}
             </p>
           </Widget>
-
-          {seoAuditDue && (
-            <Widget label="SEO audit">
-              <p className="flex items-center gap-2 text-[15px] font-bold">
-                <Dot color={T.amber} />
-                {seoAuditDue.status === "overdue" ? "Overdue" : "Due soon"}
-              </p>
-              <p style={{ color: T.amber }} className="mt-1.5 text-[11.5px] font-semibold">
-                {seoAuditDue.status === "overdue" ? "Was due" : "Due"} {shortDate(seoAuditDue.nextDueAt)}
-                {seoAuditDue.lastCompletedAt
-                  ? ` · last done ${shortDate(seoAuditDue.lastCompletedAt)}`
-                  : " · never marked done"}
-              </p>
-            </Widget>
-          )}
 
           {status !== "active" && (
             <Widget label="Website">
