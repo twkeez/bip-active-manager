@@ -28,6 +28,7 @@ export const HELPDESK_URL = "https://help.beyondindigo.com";
 const SECTION_ACCENT: Record<SnapshotSection["key"], string> = {
   ads: BRAND.indigo,
   website: BRAND.purple,
+  search: BRAND.purple,
   social: BRAND.magenta,
   listing: BRAND.pink,
 };
@@ -52,9 +53,12 @@ function formatValue(metric: SnapshotMetric, value: number): string {
 function Change({
   metric,
   sectionHasNoHistory,
+  comparedWith,
 }: {
   metric: SnapshotMetric;
   sectionHasNoHistory: boolean;
+  /** "October 2026"; snapshots published before Dec 2026 compared "the 30 days before". */
+  comparedWith: string;
 }) {
   if (metric.format === "rating")
     return <p className="text-xs text-slate-500">out of 5 ★</p>;
@@ -78,7 +82,7 @@ function Change({
           ? "About the same"
           : `${change > 0 ? "▲" : "▼"} ${Math.abs(change * 100).toFixed(0)}%`}
       </span>{" "}
-      vs. the 30 days before ({formatValue(metric, metric.previous)})
+      vs. {comparedWith} ({formatValue(metric, metric.previous)})
     </p>
   );
 }
@@ -119,7 +123,7 @@ function SectionHeading({
 }
 
 /** Ads first: calls and leads are the clearest "here is what you got". */
-const SECTION_ORDER = ["ads", "website", "social", "listing"];
+const SECTION_ORDER = ["ads", "website", "search", "social", "listing"];
 
 export default function SnapshotView({
   snapshot,
@@ -135,6 +139,11 @@ export default function SnapshotView({
     year: "numeric",
     timeZone: "America/New_York",
   });
+  const period = snapshot.period;
+  const comparedWith = period ? period.comparisonTitle : "the 30 days before";
+  const workTitle = period
+    ? `What we did for you in ${period.kind === "quarter" ? period.title.replace(/ \(.*\)$/, "") : period.title}`
+    : "What we did for you this month";
   return (
     <article className="mx-auto max-w-3xl space-y-5 text-slate-700">
       <header
@@ -155,7 +164,8 @@ export default function SnapshotView({
           className="h-7 w-auto sm:h-8"
         />
         <p className="mt-6 text-xs font-semibold uppercase tracking-[0.18em] text-white/75">
-          Your Monthly Marketing Snapshot
+          Your {period?.kind === "quarter" ? "Quarterly" : "Monthly"}{" "}
+          Marketing Snapshot
         </p>
         <h1
           className="mt-1 text-2xl font-semibold leading-tight sm:text-3xl"
@@ -163,15 +173,14 @@ export default function SnapshotView({
         >
           {snapshot.clientName}
         </h1>
-        <p className="mt-2 text-sm text-white/80">Updated {updated}</p>
+        <p className="mt-2 text-sm text-white/80">
+          {period ? period.title : `Updated ${updated}`}
+        </p>
       </header>
 
       {snapshot.work.length > 0 && (
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <SectionHeading
-            title="What we did for you this month"
-            accent={BRAND.pink}
-          />
+          <SectionHeading title={workTitle} accent={BRAND.pink} />
           <ul className="space-y-4">
             {snapshot.work.map((item, index) => (
               <li
@@ -203,12 +212,11 @@ export default function SnapshotView({
       )}
       {snapshot.work.length === 0 && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <SectionHeading
-            title="What we did for you this month"
-            accent={BRAND.pink}
-          />
+          <SectionHeading title={workTitle} accent={BRAND.pink} />
           <p className="mt-3 text-sm text-slate-500">
-            No updates posted in the last 30 days.
+            {period
+              ? `No updates posted in ${period.title}.`
+              : "No updates posted in the last 30 days."}
           </p>
         </section>
       )}
@@ -231,7 +239,9 @@ export default function SnapshotView({
             />
             {noHistory && (
               <p className="-mt-2 text-xs text-slate-500">
-                Comparisons with the month before start next month.
+                {period
+                  ? `No ${period.comparisonTitle} numbers to compare with.`
+                  : "Comparisons with the month before start next month."}
               </p>
             )}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -258,7 +268,11 @@ export default function SnapshotView({
                     >
                       {formatValue(metric, metric.value)}
                     </p>
-                    <Change metric={metric} sectionHasNoHistory={noHistory} />
+                    <Change
+                      metric={metric}
+                      sectionHasNoHistory={noHistory}
+                      comparedWith={comparedWith}
+                    />
                   </div>
                 </div>
               ))}
@@ -277,6 +291,9 @@ export default function SnapshotView({
                   </li>
                 ))}
               </ul>
+            )}
+            {section.footnote && (
+              <p className="text-xs text-slate-500">{section.footnote}</p>
             )}
           </section>
         );

@@ -1,9 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/data-integrity/fetch-all";
 import { withIntegrityScope } from "@/lib/data-integrity/server";
+import { isReputationClient } from "@/lib/gbp/reputation-only";
 import { loadBasecampActivity } from "@/lib/poobah/basecamp";
 import { PoobahError } from "@/lib/poobah/validate";
-import { pickKeywordPeriods } from "@/lib/reporting/keyword-periods";
+import type { MonthKey } from "@/lib/reporting/monthly";
+import { monthPeriod, previousPeriod, settleDate, todayEastern, type ReportPeriod } from "@/lib/reporting/periods/dates";
+import type { PullClient } from "@/lib/reporting/periods/pull";
+import { parseCadence, periodForMonth, shortCalendarDate, type ReportCadence } from "@/lib/reporting/periods/report-period";
+import { loadStoredReportInputs, type StoredReportInputs } from "@/lib/reporting/periods/stored-report";
+import { buildSocialForPeriod, shiftDate, storedSocialDatesForPeriod } from "@/lib/reporting/social-metrics";
+import type { SocialDailySnapshot } from "@/lib/types/client";
 
 /**
  * A client's Monthly Snapshot: a few basic numbers and the work we did, in
@@ -12,13 +19,20 @@ import { pickKeywordPeriods } from "@/lib/reporting/keyword-periods";
  * goals "saving money and showing our work").
  *
  * Self-contained on purpose: it takes a client id and returns only what is
- * safe to show that client. The BIP Control preview renders it today; the
- * separate client-facing app will render the same thing.
+ * safe to show that client. The BIP Control preview renders it; the client
+ * portal renders the published copy.
  *
- * Every number comes from the nightly syncs, compared with the period just
- * before it (never an overlapping window). A number we cannot stand behind
- * is left out with a reason, never shown wrong; if any read behind the page
- * was cut short, the whole snapshot is marked incomplete.
+ * Step 1 of the snapshot plan (Tom, Dec 14 2026: "Build step 1"): the numbers
+ * are the monthly report's own, the stored calendar month (or quarter for a
+ * quarterly client), pulled once after it settled and compared with the period
+ * before (lib/reporting/periods/stored-report.ts). Nothing falls back to the
+ * rolling nightly copies. Reviews show only for reputation (ORM) clients
+ * ("Reputation only"), from their nightly listing copies at the period's end.
+ *
+ * A number we cannot stand behind is left out with a reason, never shown
+ * wrong. When the period's numbers are not all stored, `problems` says why and
+ * the snapshot cannot be published; if any read behind the page was cut
+ * short, the whole snapshot is marked incomplete.
  */
 
 export type SnapshotMetric = {
@@ -32,42 +46,55 @@ export type SnapshotMetric = {
 };
 
 export type SnapshotSection = {
-  key: "website" | "ads" | "social" | "listing";
+  key: "website" | "search" | "ads" | "social" | "listing";
   title: string;
   period: string;
   metrics: SnapshotMetric[];
   /** Plain-language breakdown lines, e.g. where visitors came from. */
   details?: { label: string; value: string }[];
+  /** A plain sentence under the numbers, for the client. */
+  footnote?: string;
 };
 
 export type SnapshotWorkItem = { date: string; author: string; thread: string; excerpt: string; url: string | null };
+
+/** The stored period a snapshot covers. Published copies from before Dec 2026 have none. */
+export type SnapshotPeriod = {
+  kind: "month" | "quarter";
+  start: string;
+  end: string;
+  /** "November 2026" or "Q3 2026 (July to September)". */
+  title: string;
+  /** "October 2026" or "Q2 2026": what every change is compared with. */
+  comparisonTitle: string;
+  /** The month this snapshot counts toward on Monthly reports: the period's last month. */
+  reportMonth: MonthKey;
+};
 
 export type ClientSnapshot = {
   clientId: number;
   clientName: string;
   generatedAt: string;
+  /** Missing on snapshots published before the stored periods (they show "the 30 days before"). */
+  period?: SnapshotPeriod;
   sections: SnapshotSection[];
-  /** Updates our team posted to the client in Basecamp in the last 30 days. */
+  /** Updates our team posted to the client in Basecamp during the period. */
   work: SnapshotWorkItem[];
   /** Why a section is missing, in words for us, not the client. */
   omitted: string[];
+  /**
+   * Why this snapshot can't be published yet, in words for us (a source not
+   * stored, the period not settled). Missing on older published copies.
+   */
+  problems?: string[];
   /** A read behind this page was cut short: do not show it to a client. */
   incomplete: boolean;
 };
 
-const WORK_DAYS = 30;
 const EXCERPT_CHARS = 280;
 
-type Ga4Totals = { users?: number; sessions?: number };
-type AdsTotals = { clicks?: number; cost_micros?: number; conversions?: number; phone_calls?: number; impressions?: number };
-
-function fmtDay(date: string | null | undefined): string {
-  if (!date) return "";
-  return new Date(`${date.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
-}
-
 /** Google Analytics channel names, in words a practice owner uses. */
-const CHANNEL_LABEL: Record<string, string> = {
+export const CHANNEL_LABEL: Record<string, string> = {
   Direct: "Typed your address or used a bookmark",
   "Organic Search": "Found you on Google and other search",
   "Paid Search": "Your search ads",
@@ -75,94 +102,161 @@ const CHANNEL_LABEL: Record<string, string> = {
   "Cross-network": "Your Google Ads (other placements)",
   "Organic Social": "Social media",
   "Paid Social": "Your social ads",
+  "Paid Video": "Your video ads",
+  "Organic Video": "Videos (such as YouTube)",
   Referral: "Links on other websites",
   Email: "Email",
   "Organic Maps": "Google Maps",
+  "Organic Shopping": "Shopping listings",
+  "AI Assistant": "AI assistants (such as ChatGPT)",
+  SMS: "Text messages",
+  Affiliates: "Partner websites",
+  Audio: "Audio ads",
+  "Mobile Push Notifications": "Phone notifications",
 };
 
-const periodLabel = (start?: string | null, end?: string | null) => (start && end ? `${fmtDay(start)} – ${fmtDay(end)}` : "Last 30 days");
+/** The client-facing words for a Google Analytics channel; anything unknown reads "Other". */
+export function channelLabel(channel: string): string {
+  return CHANNEL_LABEL[channel] ?? "Other";
+}
 
 function excerpt(text: string | null): string {
   const flat = (text ?? "").replace(/\s+/g, " ").trim();
   return flat.length > EXCERPT_CHARS ? `${flat.slice(0, EXCERPT_CHARS).replace(/\s\S*$/, "")}…` : flat;
 }
 
-async function website(admin: SupabaseClient, clientId: number, omitted: string[]): Promise<SnapshotSection | null> {
-  const { data, error } = await admin
-    .from("client_ga4_snapshots")
-    .select("start_date,end_date,totals,previous_totals,channel_breakdown")
-    .eq("client_id", clientId)
-    .eq("run_status", "completed")
-    .order("created_at", { ascending: false })
-    .limit(1);
-  if (error) throw new Error(`Website analytics: ${error.message}`);
-  const row = data?.[0] as
-    | { start_date: string; end_date: string; totals: Ga4Totals | null; previous_totals: Ga4Totals | null; channel_breakdown: { channel: string; users: number }[] | null }
-    | undefined;
-  if (!row?.totals) {
-    omitted.push("Website: no completed Google Analytics sync for this client.");
+const monthKeyOf = (date: string) => date.slice(0, 7) as MonthKey;
+
+/**
+ * The period a snapshot shows by default: the newest whole month (or quarter)
+ * whose numbers have settled and been pulled (the 5th of the month after it
+ * ends). On Dec 3 that is October; from Dec 5 it is November.
+ */
+export function defaultSnapshotPeriod(cadence: ReportCadence, today: string): ReportPeriod {
+  const year = Number(today.slice(0, 4));
+  const month1 = Number(today.slice(5, 7));
+  for (let back = 1; back < 24; back += 1) {
+    const period = periodForMonth(monthKeyOf(monthPeriod(year, month1 - back).start), cadence);
+    if (settleDate(period) <= today) return period;
+  }
+  return periodForMonth(monthKeyOf(monthPeriod(year, month1 - 1).start), cadence);
+}
+
+/** "Nov 1" from a YYYY-MM-DD date or an ISO time. */
+function shortDay(value: string): string {
+  return shortCalendarDate(value.slice(0, 10)).replace(/, \d{4}$/, "");
+}
+
+/** What the snapshot needs from the stored period, apart from blocked sources. */
+function periodProblems(stored: StoredReportInputs, omitted: string[]): string[] {
+  const problems: string[] = [];
+  for (const source of stored.sources) {
+    if (source.state === "stored") continue;
+    if (source.state === "blocked") {
+      // Google refused access (48 Search Console sites, Dec 14 2026): the
+      // section is left out and the rest can still go to the client.
+      omitted.push(`${source.label}: Google refused access for ${stored.title}${source.detail ? ` (${source.detail})` : ""}, so the section is left out.`);
+      continue;
+    }
+    problems.push(
+      source.state === "missing"
+        ? `${source.label} for ${stored.title} isn't stored yet.`
+        : `${source.label} for ${stored.title} came back incomplete${source.detail ? ` (${source.detail})` : ""}.`,
+    );
+  }
+  // The period-wide lines (not over yet, still settling) name no single source.
+  for (const line of stored.problems) {
+    if (/isn't over yet|still settling/.test(line)) problems.unshift(line);
+  }
+  return problems;
+}
+
+/** Pure: the website section from the stored Google Analytics pull. */
+export function websiteSection(stored: Pick<StoredReportInputs, "ga4Snapshot" | "title" | "sources">, omitted: string[]): SnapshotSection | null {
+  const snapshot = stored.ga4Snapshot;
+  if (!snapshot?.totals) {
+    if (!stored.sources.some((s) => s.source === "ga4")) omitted.push("Website: no Google Analytics property is set up for this client.");
     return null;
   }
-  const t = row.totals;
-  const p = row.previous_totals ?? null;
-  const channels = (row.channel_breakdown ?? []).filter((c) => c.users > 0).sort((a, b) => b.users - a.users).slice(0, 4);
+  const t = snapshot.totals;
+  const p = snapshot.previous_totals ?? null;
+  // Channels the client would recognise, merged when two land on the same
+  // words (several unknown channels all read "Other").
+  const merged = new Map<string, number>();
+  for (const c of snapshot.channel_breakdown ?? []) {
+    if (!(c.users > 0)) continue;
+    const label = channelLabel(c.channel);
+    merged.set(label, (merged.get(label) ?? 0) + c.users);
+  }
+  const channels = [...merged.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
   return {
     key: "website",
     title: "Your website",
-    period: periodLabel(row.start_date, row.end_date),
+    period: stored.title,
     metrics: [
       { label: "Visitors", value: t.users ?? 0, previous: p?.users ?? null, format: "count" },
       { label: "Visits", value: t.sessions ?? 0, previous: p?.sessions ?? null, format: "count" },
     ],
-    details: channels.length
-      ? channels.map((c) => ({ label: CHANNEL_LABEL[c.channel] ?? c.channel, value: `${c.users.toLocaleString("en-US")} visitors` }))
-      : undefined,
+    details: channels.length ? channels.map(([label, users]) => ({ label, value: `${users.toLocaleString("en-US")} visitors` })) : undefined,
   };
 }
 
-async function ads(admin: SupabaseClient, clientId: number, omitted: string[]): Promise<SnapshotSection | null> {
-  // Every completed sync of the last 75 days: enough to hold this period and
-  // the one before it. This read the newest 90 syncs of any status, which manual
-  // re-syncs could fill before reaching the previous period.
-  const since = new Date(Date.now() - 75 * 86_400_000).toISOString();
-  type AdsRow = { id: number; start_date: string; end_date: string; run_status: string; created_at: string; totals: AdsTotals | null };
-  const rows = await fetchAllRows<AdsRow>(
-    (from, to) =>
-      admin
-        .from("client_ads_snapshots")
-        .select("id,start_date,end_date,run_status,created_at,totals")
-        .eq("client_id", clientId)
-        .eq("run_status", "completed")
-        .gte("created_at", since)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(from, to),
-    "Google Ads",
-  );
-  const { current, previous } = pickKeywordPeriods(rows);
-  if (!current?.totals) {
-    if (rows.length) omitted.push("Google Ads: no completed sync for the latest period.");
+/** Pure: the Search Console section from the stored day-by-day totals. */
+export function searchSection(
+  stored: Pick<StoredReportInputs, "gscSiteTotals" | "title" | "sources">,
+  problems: string[],
+): SnapshotSection | null {
+  const totals = stored.gscSiteTotals;
+  if (!totals) {
+    const state = stored.sources.find((s) => s.source === "search_console");
+    if (state?.state === "stored") problems.push(`Search Console for ${stored.title} has no day-by-day totals stored.`);
     return null;
   }
+  return {
+    key: "search",
+    title: "Google search",
+    period: stored.title,
+    metrics: [
+      { label: "Clicks from Google search", value: totals.current.clicks, previous: totals.previous?.clicks ?? null, format: "count" },
+      {
+        label: "Times you showed up in Google search",
+        value: totals.current.impressions,
+        previous: totals.previous?.impressions ?? null,
+        format: "count",
+      },
+    ],
+  };
+}
+
+/** Pure: the Google Ads section from the stored period and the one before. */
+export function adsSection(
+  stored: Pick<StoredReportInputs, "adsSnapshot" | "previousAdsSnapshot" | "title">,
+  omitted: string[],
+): SnapshotSection | null {
+  const current = stored.adsSnapshot;
+  if (!current?.totals) return null;
   const t = current.totals;
-  const p = previous?.totals ?? null;
+  const p = stored.previousAdsSnapshot?.totals ?? null;
   const spend = (t.cost_micros ?? 0) / 1e6;
   if (spend <= 0 && !(t.clicks ?? 0)) {
-    omitted.push("Google Ads: the account had no spend in the period, so the section is left out.");
+    omitted.push(`Google Ads: the account had no spend in ${stored.title}, so the section is left out.`);
     return null;
   }
   const prevSpend = p ? (p.cost_micros ?? 0) / 1e6 : null;
   const leads = t.conversions ?? 0;
-  const prevLeads = p?.conversions ?? null;
+  const prevLeads = p ? (p.conversions ?? 0) : null;
   const metrics: SnapshotMetric[] = [
     { label: "Ad spend", value: spend, previous: prevSpend, format: "money" },
     { label: "Clicks to your site", value: t.clicks ?? 0, previous: p?.clicks ?? null, format: "count" },
   ];
-  if ((t.phone_calls ?? 0) > 0 || (p?.phone_calls ?? 0) > 0) {
-    metrics.push({ label: "Calls from your ads", value: t.phone_calls ?? 0, previous: p?.phone_calls ?? null, format: "count" });
+  const calls = t.phone_calls ?? 0;
+  if (calls > 0 || (p?.phone_calls ?? 0) > 0) {
+    // Every call from the ads' call buttons, however short. Leads count only
+    // what the account counts as conversions, so calls can be higher.
+    metrics.push({ label: "All calls from your ads", value: calls, previous: p?.phone_calls ?? null, format: "count" });
   }
   if (leads > 0) {
-    metrics.push({ label: "Leads (calls and forms)", value: Math.round(leads), previous: prevLeads == null ? null : Math.round(prevLeads), format: "count" });
+    metrics.push({ label: "Leads", value: Math.round(leads), previous: prevLeads == null ? null : Math.round(prevLeads), format: "count" });
     metrics.push({
       label: "Cost per lead",
       value: spend / leads,
@@ -171,97 +265,161 @@ async function ads(admin: SupabaseClient, clientId: number, omitted: string[]): 
       lowerIsBetter: true,
     });
   }
-  return { key: "ads", title: "Google Ads", period: periodLabel(current.start_date, current.end_date), metrics };
-}
-
-async function social(admin: SupabaseClient, clientId: number, omitted: string[]): Promise<SnapshotSection | null> {
-  const since = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10);
-  const { data, error } = await admin
-    .from("client_social_daily_snapshots")
-    .select("platform,snapshot_date,follows")
-    .eq("client_id", clientId)
-    .gte("snapshot_date", since)
-    .order("snapshot_date", { ascending: false })
-    .order("id", { ascending: false });
-  if (error) throw new Error(`Social: ${error.message}`);
-  const rows = (data ?? []) as { platform: string; snapshot_date: string; follows: number | null }[];
-  const metrics: SnapshotMetric[] = [];
-  let latestDate = "";
-  for (const platform of ["facebook", "instagram"]) {
-    const own = rows.filter((r) => r.platform === platform && typeof r.follows === "number");
-    const now = own[0];
-    if (!now || !now.follows) continue;
-    if (now.snapshot_date > latestDate) latestDate = now.snapshot_date;
-    // The count about 30 days earlier: the newest reading at least 28 days older.
-    const cutoff = new Date(Date.parse(`${now.snapshot_date}T00:00:00Z`) - 28 * 86_400_000).toISOString().slice(0, 10);
-    const then = own.find((r) => r.snapshot_date <= cutoff);
-    metrics.push({
-      label: platform === "facebook" ? "Facebook followers" : "Instagram followers",
-      value: now.follows,
-      previous: then?.follows ?? null,
-      format: "count",
-    });
-  }
-  if (!metrics.length) {
-    omitted.push("Social: no follower counts synced in the last 40 days.");
-    return null;
-  }
-  return { key: "social", title: "Social media", period: latestDate ? `As of ${fmtDay(latestDate)}` : "", metrics };
-}
-
-async function listing(admin: SupabaseClient, clientId: number, omitted: string[]): Promise<SnapshotSection | null> {
-  type ListingRow = { created_at: string; rating: number | null; user_ratings_total: number | null };
-  const base = () =>
-    admin
-      .from("client_gbp_snapshots")
-      .select("created_at,rating,user_ratings_total")
-      .eq("client_id", clientId)
-      .eq("run_status", "completed");
-  // The newest rating, then the newest review count at least 28 days older:
-  // two exact reads. This took the newest 60 syncs and looked inside them, so
-  // frequent syncs pushed the earlier count out and the change went missing.
-  const { data: nowRows, error } = await base()
-    .not("rating", "is", null)
-    .order("created_at", { ascending: false })
-    .limit(1);
-  if (error) throw new Error(`Google listing: ${error.message}`);
-  const now = (nowRows ?? [])[0] as ListingRow | undefined;
-  if (!now?.rating) {
-    omitted.push("Google listing: no rating synced.");
-    return null;
-  }
-  const cutoff = new Date(Date.parse(now.created_at) - 28 * 86_400_000).toISOString();
-  const { data: thenRows, error: thenError } = await base()
-    .not("user_ratings_total", "is", null)
-    .lte("created_at", cutoff)
-    .order("created_at", { ascending: false })
-    .limit(1);
-  if (thenError) throw new Error(`Google listing: ${thenError.message}`);
-  const then = (thenRows ?? [])[0] as ListingRow | undefined;
-  const ageDays = (Date.now() - Date.parse(now.created_at)) / 86_400_000;
   return {
-    key: "listing",
-    title: "Your Google listing",
-    period: `As of ${fmtDay(now.created_at)}`,
-    metrics: [
-      { label: "Star rating", value: now.rating, previous: null, format: "rating" },
-      { label: "Google reviews", value: now.user_ratings_total ?? 0, previous: then?.user_ratings_total ?? null, format: "count" },
-    ],
-    details:
-      ageDays > 8
-        ? [{ label: "Note", value: `Last checked ${fmtDay(now.created_at)}; listings refresh nightly only for reputation clients.` }]
+    key: "ads",
+    title: "Google Ads",
+    period: stored.title,
+    metrics,
+    footnote:
+      leads > 0 && calls > 0
+        ? "All calls counts every call from your ads. Leads counts the calls and other actions Google Ads records as conversions, so it can be lower."
         : undefined,
   };
 }
 
-async function work(admin: SupabaseClient, clientId: number, omitted: string[]): Promise<SnapshotWorkItem[]> {
+/** Pure: followers for the period from the stored social days. */
+export function socialSection(
+  rows: SocialDailySnapshot[],
+  period: ReportPeriod,
+  title: string,
+  problems: string[],
+  omitted: string[],
+): SnapshotSection | null {
+  const current = buildSocialForPeriod(rows, period);
+  const before = buildSocialForPeriod(rows, previousPeriod(period));
+  const { baseline, last } = storedSocialDatesForPeriod(period);
+  const metrics: SnapshotMetric[] = [];
+  for (const platform of current.platforms) {
+    const name = platform.platform === "facebook" ? "Facebook" : "Instagram";
+    if (platform.daysStored < platform.daysInPeriod) {
+      problems.push(`${name} has ${platform.daysStored} of ${platform.daysInPeriod} days stored for ${title}, so its follower numbers are short.`);
+    }
+    if (platform.platform === "facebook") {
+      // Facebook's daily value is the running follower total, stored under
+      // the next day's date: the total at the period's end against its start.
+      const own = rows.filter((r) => r.platform === "facebook" && r.follows != null);
+      const end = own
+        .filter((r) => r.snapshot_date.slice(0, 10) <= last)
+        .sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date))[0];
+      const start = own.find((r) => r.snapshot_date.slice(0, 10) === baseline);
+      if (!end?.follows) continue;
+      metrics.push({ label: "Facebook followers", value: end.follows, previous: start?.follows ?? null, format: "count" });
+    } else {
+      // Instagram's daily value is new followers that day, so it is added up.
+      if (platform.newFollowers == null) continue;
+      const previous = before.platforms.find((p) => p.platform === "instagram");
+      metrics.push({
+        label: "New Instagram followers",
+        value: platform.newFollowers,
+        previous: previous && previous.daysStored === previous.daysInPeriod ? previous.newFollowers : null,
+        format: "count",
+      });
+    }
+  }
+  if (!metrics.length) {
+    omitted.push(`Social: no follower numbers stored for ${title}.`);
+    return null;
+  }
+  return { key: "social", title: "Social media", period: title, metrics };
+}
+
+export type ListingRow = { created_at: string; rating: number | null; user_ratings_total: number | null };
+
+/**
+ * The listing copy that stands for the end of a period: the first nightly copy
+ * taken after the period's last day (the refresh runs about 5 AM Eastern),
+ * within three days; failing that, the last copy in the two days before.
+ */
+export function pickPeriodEndCopy(rows: ListingRow[], periodEnd: string): ListingRow | null {
+  const after = `${shiftDate(periodEnd, 1)}T04:00:00Z`;
+  const latestAfter = `${shiftDate(periodEnd, 4)}T04:00:00Z`;
+  const earliestBefore = `${shiftDate(periodEnd, -2)}T04:00:00Z`;
+  const usable = rows.filter((r) => r.rating != null && r.user_ratings_total != null);
+  const next = usable
+    .filter((r) => r.created_at >= after && r.created_at < latestAfter)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+  if (next) return next;
+  return (
+    usable
+      .filter((r) => r.created_at >= earliestBefore && r.created_at < after)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
+  );
+}
+
+async function listing(
+  admin: SupabaseClient,
+  clientId: number,
+  orm: string | null,
+  period: ReportPeriod,
+  title: string,
+  comparisonTitle: string,
+  omitted: string[],
+): Promise<SnapshotSection | null> {
+  // Reviews only for reputation (ORM) clients (Tom, Dec 14 2026: "Reputation
+  // only"): only their listings are refreshed nightly, so only they have a
+  // count at each month's end without a paid pull.
+  if (!isReputationClient(orm)) {
+    omitted.push("Reviews: not a reputation (ORM) client, so there is no reviews section.");
+    return null;
+  }
+  const before = previousPeriod(period);
+  // Every refresh in the few days around each period's end, read whole.
+  const read = async (end: string) => {
+    const rows = await fetchAllRows<ListingRow>(
+      (from, to) =>
+        admin
+          .from("client_gbp_snapshots")
+          .select("created_at,rating,user_ratings_total")
+          .eq("client_id", clientId)
+          .eq("run_status", "completed")
+          .gte("created_at", `${shiftDate(end, -2)}T04:00:00Z`)
+          .lt("created_at", `${shiftDate(end, 4)}T04:00:00Z`)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+      "Google listing at the period's end",
+    );
+    return pickPeriodEndCopy(rows, end);
+  };
+  const [now, then] = await Promise.all([read(period.end), read(before.end)]);
+  if (!now?.rating) {
+    omitted.push(`Reviews: no listing refresh near the end of ${title}, so the section is left out.`);
+    return null;
+  }
+  if (!then) omitted.push(`Reviews: no listing refresh near the end of ${comparisonTitle}, so reviews show no comparison.`);
+  return {
+    key: "listing",
+    title: "Your Google reviews",
+    period: `As of ${shortDay(easternDay(now.created_at))}`,
+    metrics: [
+      { label: "Star rating", value: now.rating, previous: null, format: "rating" },
+      { label: "Google reviews", value: now.user_ratings_total ?? 0, previous: then?.user_ratings_total ?? null, format: "count" },
+    ],
+  };
+}
+
+/** The Eastern calendar day of a timestamp. */
+function easternDay(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(
+    new Date(iso),
+  );
+}
+
+async function work(admin: SupabaseClient, clientId: number, period: ReportPeriod, omitted: string[]): Promise<SnapshotWorkItem[]> {
+  // Our posts dated inside the period. The read goes back from today far
+  // enough to reach the period's first day, then is trimmed to the period.
+  const days = Math.min(365, Math.ceil((Date.now() - Date.parse(`${period.start}T00:00:00Z`)) / 86_400_000) + 2);
   try {
-    const activity = await loadBasecampActivity(admin, clientId, WORK_DAYS);
+    const activity = await loadBasecampActivity(admin, clientId, days);
     return activity.threads
       .filter((thread) => !/^\s*internal\b/i.test(thread.title))
       .flatMap((thread) =>
         thread.posts
           .filter((post) => post.side === "Beyond Indigo" && post.text)
+          .filter((post) => {
+            const day = easternDay(post.at);
+            return day >= period.start && day <= period.end;
+          })
           .map((post) => ({
             date: post.at,
             author: post.author.split("|")[0].trim().split(/\s+/)[0],
@@ -280,27 +438,84 @@ async function work(admin: SupabaseClient, clientId: number, omitted: string[]):
   }
 }
 
-export async function loadClientSnapshot(admin: SupabaseClient, clientId: number): Promise<ClientSnapshot> {
+type ClientRow = PullClient & { public_name: string | null; orm: string | null; report_cadence?: string | null };
+
+/**
+ * The snapshot for a client's stored period: `month` picks the month (or, for
+ * a quarterly client, the quarter that month is in); without it, the newest
+ * settled period.
+ */
+export async function loadClientSnapshot(
+  admin: SupabaseClient,
+  clientId: number,
+  options: { month?: MonthKey } = {},
+): Promise<ClientSnapshot> {
   const { result, truncated } = await withIntegrityScope(async () => {
-    const { data: client, error } = await admin.from("clients").select("id,account_name,public_name").eq("id", clientId).maybeSingle();
+    const { data: client, error } = await admin
+      .from("clients")
+      .select("id,account_name,public_name,orm,report_cadence,ga4_property_id,ga4_id,sc_url,website,is_website_only,ads_customer_id")
+      .eq("id", clientId)
+      .maybeSingle<ClientRow>();
     if (error) throw new Error(`Client: ${error.message}`);
     if (!client) throw new PoobahError(`No client with id ${clientId}.`, 404);
+
+    const today = todayEastern();
+    const cadence = parseCadence(client.report_cadence);
+    const period = options.month ? periodForMonth(options.month, cadence) : defaultSnapshotPeriod(cadence, today);
+    const stored = await loadStoredReportInputs(admin, client, period, today);
     const omitted: string[] = [];
-    const [w, a, s, l, items] = await Promise.all([
-      website(admin, clientId, omitted),
-      ads(admin, clientId, omitted),
-      social(admin, clientId, omitted),
-      listing(admin, clientId, omitted),
-      work(admin, clientId, omitted),
+    const problems = periodProblems(stored, omitted);
+
+    // Social: every stored day from the period before's start to this period's last.
+    const socialStart = storedSocialDatesForPeriod(previousPeriod(period)).baseline;
+    const socialEnd = storedSocialDatesForPeriod(period).last;
+    const [socialRows, l, items] = await Promise.all([
+      fetchAllRows<SocialDailySnapshot>(
+        (from, to) =>
+          admin
+            .from("client_social_daily_snapshots")
+            .select("*")
+            .eq("client_id", clientId)
+            .gte("snapshot_date", socialStart)
+            .lte("snapshot_date", socialEnd)
+            .order("snapshot_date", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to),
+        "Social for the snapshot period",
+      ),
+      listing(admin, clientId, client.orm, period, stored.title, stored.comparisonTitle, omitted),
+      work(admin, clientId, period, omitted),
     ]);
+    const w = websiteSection(stored, omitted);
+    const s = searchSection(stored, problems);
+    const a = adsSection(stored, omitted);
+    const so = socialSection(socialRows, period, stored.title, problems, omitted);
+    omitted.push(...stored.notes);
+
     return {
       clientId,
-      clientName: (client.public_name as string | null)?.trim() || (client.account_name as string),
+      clientName: client.public_name?.trim() || client.account_name,
       generatedAt: new Date().toISOString(),
-      sections: [w, a, s, l].filter((section): section is SnapshotSection => Boolean(section)),
+      period: {
+        kind: period.kind,
+        start: period.start,
+        end: period.end,
+        title: stored.title,
+        comparisonTitle: stored.comparisonTitle,
+        reportMonth: monthKeyOf(period.end),
+      },
+      sections: [w, s, a, so, l].filter((section): section is SnapshotSection => Boolean(section)),
       work: items,
       omitted,
+      problems,
     };
   });
   return { ...result, incomplete: truncated.length > 0 };
+}
+
+/** Why a snapshot can't go to the client, or null when it can. */
+export function publishBlocker(snapshot: ClientSnapshot): string | null {
+  if (snapshot.incomplete) return "some data behind this snapshot was cut short (see Data health)";
+  if (snapshot.problems?.length) return snapshot.problems.join(" ");
+  return null;
 }

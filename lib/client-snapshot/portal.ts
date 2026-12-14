@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadClientSnapshot, type ClientSnapshot } from "./load";
+import { loadClientSnapshot, publishBlocker, type ClientSnapshot } from "./load";
 
 /**
  * The client portal: published snapshots and the private links that show
@@ -37,14 +37,14 @@ function failed(context: string, error: { message: string } | null): never {
 }
 
 /**
- * Freeze today's snapshot as what the client sees. Refused when any data
- * behind it was cut short: a client must never get a number we doubt.
+ * Freeze the newest settled period's snapshot as what the client sees.
+ * Refused when any data behind it was cut short or the period's numbers are
+ * not all stored: a client must never get a number we doubt.
  */
 export async function publishSnapshot(admin: SupabaseClient, clientId: number, email: string): Promise<PublishedSnapshot> {
   const snapshot = await loadClientSnapshot(admin, clientId);
-  if (snapshot.incomplete) {
-    throw new Error("Not published: some data behind this snapshot was cut short (see Data health). Try again after it is fixed.");
-  }
+  const blocker = publishBlocker(snapshot);
+  if (blocker) throw new Error(`Not published: ${blocker}`);
   const { data, error } = await admin
     .from("client_snapshot_publications")
     .insert({ client_id: clientId, snapshot, published_by_email: email })
