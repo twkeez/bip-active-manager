@@ -134,7 +134,11 @@ function Side({
   );
 }
 
-/** The notebook under a client's name: its status date, whether it's out of date, and open items. */
+/**
+ * The notebook under a client's name: its status date, whether it's out of
+ * date, open items, and the status itself in two lines (as the old Poobah
+ * Client Watch list showed it; Tom, Dec 14: "Put them back").
+ */
 function NoteLine({ note }: { note: ClientNote | undefined }) {
   if (!note || !note.statusDay) {
     return (
@@ -145,7 +149,7 @@ function NoteLine({ note }: { note: ClientNote | undefined }) {
   }
   const outOfDate = note.freshness.state === "out_of_date";
   return (
-    <p className="truncate text-[11px] text-bip-muted" title={note.status ?? undefined}>
+    <p className="truncate text-[11px] text-bip-muted">
       Status {calendarDate(note.statusDay)}
       {outOfDate && (
         <span className="ml-1 rounded-full bg-amber-500/15 px-1.5 font-medium text-amber-100" title={note.freshness.state === "out_of_date" ? note.freshness.reason : undefined}>
@@ -154,6 +158,20 @@ function NoteLine({ note }: { note: ClientNote | undefined }) {
       )}
       {note.openItems > 0 && ` · ${note.openItems} open ${note.openItems === 1 ? "item" : "items"}`}
     </p>
+  );
+}
+
+function NoteBlock({ note }: { note: ClientNote | undefined }) {
+  const text = note?.status?.trim();
+  return (
+    <>
+      <NoteLine note={note} />
+      {text && (
+        <p className="mt-0.5 line-clamp-2 whitespace-normal break-words text-xs text-bip-text/90" title={text}>
+          {text}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -526,7 +544,7 @@ export default function ResponseReportView({
               {r.account_name}
             </a>
           )}
-          {r.client_id != null && <NoteLine note={notes[r.client_id]} />}
+          {r.client_id != null && <NoteBlock note={notes[r.client_id]} />}
           <p className="truncate text-xs text-bip-muted">
             {r.client_id == null ? "No client record" : r.marketing_strategist || "\u00a0"}
             {r.is_low_contact === true && " · Low contact"}
