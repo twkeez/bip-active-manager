@@ -44,7 +44,7 @@ const search = (period: { start: string; end: string }, clicks: number[]) =>
     queryRows: [{ key: "vet near me", clicks: 12, impressions: 100, ctr: 0.12, position: 3 }],
   });
 const ads = (period: { start: string; end: string }, extra: Record<string, unknown> = {}) =>
-  row("google_ads", period, { totals: { clicks: 50, cost: 200 }, campaigns: [], calls: [], version: 3, ...extra });
+  row("google_ads", period, { totals: { clicks: 50, cost: 200 }, campaigns: [], calls: [], version: 4, ...extra });
 
 describe("buildStoredReportInputs", () => {
   it("is ready when every source the client has is stored for the period", () => {

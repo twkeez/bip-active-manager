@@ -169,6 +169,9 @@ export type AdsSyncResult = {
 // detailed data for a limited window. The caller wraps it so a failure (call
 // reporting off, resource unavailable) is recorded as a missing part, not a
 // failed sync.
+// call_view can't be filtered by segments.date (Google: PROHIBITED_SEGMENT_IN_
+// SELECT_OR_WHERE_CLAUSE, seen on every account Dec 14 2026), so it is
+// filtered by the call's own start time, in the account's time zone.
 async function fetchCallDetails(
   ctx: SearchStreamContext,
   startDate: string,
@@ -185,11 +188,11 @@ async function fetchCallDetails(
       call_view.call_status,
       call_view.type,
       call_view.call_tracking_display_location,
-      campaign.name,
-      segments.date
+      campaign.name
     FROM call_view
-    WHERE segments.date BETWEEN '${startDate}' AND '${endDate}'
-    ORDER BY segments.date DESC
+    WHERE call_view.start_call_date_time >= '${startDate} 00:00:00'
+      AND call_view.start_call_date_time <= '${endDate} 23:59:59'
+    ORDER BY call_view.start_call_date_time DESC
   `;
   return searchStream(ctx, query, (row) => {
     const cv = row.callView;

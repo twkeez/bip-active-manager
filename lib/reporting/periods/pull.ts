@@ -78,10 +78,12 @@ type ExistingSource = {
 /**
  * Google Ads data version. 2 (Dec 14 2026): also kept auction insights and
  * keyword quality. 3 (Dec 14 2026): auction insights are no longer asked for,
- * because Google refuses them for every account (Tom: "Yes, drop it"). An Ads
- * pull stored under an older version, complete or not, is pulled once more.
+ * because Google refuses them for every account (Tom: "Yes, drop it"). 4 (Dec
+ * 14 2026): call details are read by the call's start time, as Google refused
+ * the date filter. An Ads pull stored under an older version, complete or
+ * not, is pulled once more.
  */
-export const ADS_DATA_VERSION = 3;
+export const ADS_DATA_VERSION = 4;
 
 /** Whether an Ads pull is from before the current data version and should be pulled again. */
 export function needsUpgrade(

@@ -30,11 +30,13 @@ describe("stored report pulls", () => {
     // Stored by step 1 (no version) or with auction insights (version 2).
     expect(needsUpgrade({ status: "completed", attempts: 1, source: "google_ads", version: null })).toBe(true);
     expect(needsUpgrade({ status: "completed", attempts: 1, source: "google_ads", version: 2 })).toBe(true);
+    // Version 3 pulls that came back partial because call details used a date filter Google refuses.
+    expect(needsUpgrade({ status: "partial", attempts: 2, source: "google_ads", version: 3 })).toBe(true);
     // The Dec 14 pulls that came back partial only because Google refused auction insights.
     expect(needsUpgrade({ status: "partial", attempts: 1, source: "google_ads", version: null })).toBe(true);
     expect(needsPull({ status: "partial", attempts: MAX_ATTEMPTS, source: "google_ads", version: 2 })).toBe(true);
     // Already current, or not Ads, or refused or failed: no upgrade.
-    expect(ADS_DATA_VERSION).toBe(3);
+    expect(ADS_DATA_VERSION).toBe(4);
     expect(needsPull({ status: "completed", attempts: 1, source: "google_ads", version: ADS_DATA_VERSION })).toBe(false);
     expect(needsUpgrade({ status: "completed", attempts: 1, source: "ga4", version: null })).toBe(false);
     expect(needsUpgrade({ status: "blocked", attempts: 1, source: "google_ads", version: null })).toBe(false);
