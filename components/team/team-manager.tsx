@@ -6,6 +6,8 @@ import { Check, Copy, KeyRound, Loader2, Mail, ShieldCheck, UserPlus } from "luc
 import type { UserRole } from "@/lib/auth/profile";
 import { SECTION_ACCESS, SECTION_GRANT_KEYS, type SectionGrant } from "@/lib/auth/sections";
 import TrackingSheetPanel from "@/components/team/tracking-sheet-panel";
+import HiddenClientsPanel from "@/components/team/hidden-clients-panel";
+import type { HiddenPanelData } from "@/lib/clients/hidden-clients";
 import type { TrackingPanelData } from "@/lib/clients/tracking-panel";
 
 export type TeamMember = {
@@ -46,6 +48,7 @@ export default function TeamManager({
   sheetNameColumn,
   preview,
   tracking,
+  hiddenClients,
 }: {
   initialMembers: TeamMember[];
   currentUserId: string;
@@ -55,6 +58,7 @@ export default function TeamManager({
   sheetNameColumn: boolean;
   preview: SheetPreview;
   tracking: TrackingPanelData;
+  hiddenClients: HiddenPanelData;
 }) {
   const router = useRouter();
   const [members, setMembers] = useState(initialMembers);
@@ -411,6 +415,8 @@ export default function TeamManager({
       <SheetSection preview={preview} sheetNameColumn={sheetNameColumn} />
 
       <TrackingSheetPanel tracking={tracking} people={members} />
+
+      <HiddenClientsPanel data={hiddenClients} />
     </div>
   );
 }

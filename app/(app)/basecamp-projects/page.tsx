@@ -43,6 +43,7 @@ export default async function BasecampProjectsPage() {
   const { data: clientsRaw } = await supabase
     .from("clients")
     .select("*")
+    .is("hidden_at", null)
     .order("account_name", { ascending: true });
   const clients = (clientsRaw ?? []) as ClientRow[];
 

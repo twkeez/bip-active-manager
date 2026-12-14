@@ -180,7 +180,7 @@ export async function checkAdsFreshness(
   // 1000 rows, so accounts last refreshed over ~2 weeks ago read as "never
   // refreshed" (found 2026-09-28).
   const [{ data: clients, error: clientsError }, snapshots] = await Promise.all([
-    supabase.from("clients").select("id, account_name, ads_customer_id"),
+    supabase.from("clients").select("id, account_name, ads_customer_id").is("hidden_at", null),
     newestAttemptAndSuccess(supabase, "client_ads_snapshots"),
   ]);
   const snapshotsError = null;
@@ -357,7 +357,7 @@ export async function checkServiceCoverage(
     return { data: rows.filter((row) => row.created_at >= since), error: null as { message: string } | null };
   };
   const [clients, ads, gsc, social, gbp, connections] = await Promise.all([
-    supabase.from("clients").select("*"),
+    supabase.from("clients").select("*").is("hidden_at", null),
     latestSince("client_ads_snapshots", false),
     latestSince("client_gsc_snapshots", true),
     latestSince("client_social_daily_snapshots", false),

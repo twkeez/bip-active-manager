@@ -20,6 +20,7 @@ export async function GET(request: Request) {
   const { data: clientsRaw, error } = await supabase
     .from("clients")
     .select("*")
+    .is("hidden_at", null)
     .order("account_name", { ascending: true });
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

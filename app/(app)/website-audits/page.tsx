@@ -29,7 +29,7 @@ export default async function WebsiteAuditsPage() {
       .order("created_at", { ascending: false })
       .limit(100),
     fetchAllRows<{ id: number; account_name: string; website: string | null; city: string | null; state: string | null }>(
-      (from, to) => admin.from("clients").select("id,account_name,website,city,state").order("account_name").range(from, to),
+      (from, to) => admin.from("clients").select("id,account_name,website,city,state").is("hidden_at", null).order("account_name").range(from, to),
       "clients",
     ),
   ]);

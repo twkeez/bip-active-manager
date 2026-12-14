@@ -161,6 +161,8 @@ export async function loadClientsForSheet(admin: SupabaseClient): Promise<Client
       admin
         .from("clients")
         .select("id, account_name, onboarding_status, seo, ppc, smm, orm, blog, total_package_hours, hours_for_strategist")
+        // A hidden client is left exactly as it was hidden.
+        .is("hidden_at", null)
         .order("id")
         .range(from, to),
     "clients",

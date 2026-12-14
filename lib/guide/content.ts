@@ -301,6 +301,7 @@ export const GUIDE: Guide = {
             "See the names to fix (a Strategist name that fits nobody, or two people) and what the next refresh will change",
             "Under Services and hours, see which clients' services and hours the tracking sheet would change, before and after, and turn copying on or off",
             "See open This looks wrong reports, mark them fixed or not needed, and choose who gets those emails",
+            "Under Hidden clients, hide a client that isn't on the Master Sheet, or bring a hidden one back. Nothing is deleted: a hidden client just drops out of the client lists and the morning jobs",
           ],
           notes: [
             "It won't let you remove the last admin.",

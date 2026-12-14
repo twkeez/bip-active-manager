@@ -84,7 +84,7 @@ async function runSyncAll({
   sync: (client: ClientRow) => Promise<unknown>;
   startedAt: number;
 }): Promise<ClientSyncSummary> {
-  const { data, error } = await admin.from("clients").select(columns);
+  const { data, error } = await admin.from("clients").select(columns).is("hidden_at", null);
   if (error) throw new Error(error.message);
 
   const clients = (data ?? []) as unknown as ClientRow[];

@@ -17,6 +17,7 @@ export default async function ClientExpectationsPage() {
   const { data: clientRows } = await supabase
     .from("clients")
     .select("id, account_name")
+    .is("hidden_at", null)
     .order("account_name", { ascending: true });
   const clients = (clientRows ?? []) as Array<{ id: number; account_name: string }>;
 

@@ -112,7 +112,7 @@ export async function checkAllCompetitors(admin: SupabaseClient): Promise<Compet
   const config = getDataForSeoConfig();
   if (!config) throw new Error("DataForSEO is not configured (DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD).");
   const all = await fetchAllRows<{ id: number; account_name: string; orm: string | null; google_place_id: string | null }>(
-    (from, to) => admin.from("clients").select("id,account_name,orm,google_place_id").order("id").range(from, to),
+    (from, to) => admin.from("clients").select("id,account_name,orm,google_place_id").is("hidden_at", null).order("id").range(from, to),
     "clients",
   );
   const clients = all.filter((c) => isReputationClient(c.orm) && (c.google_place_id ?? "").trim());

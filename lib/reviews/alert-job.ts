@@ -94,7 +94,7 @@ export async function runReviewAlerts(admin: SupabaseClient, options: AlertJobOp
   if (!config) throw new Error("DataForSEO is not configured (DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD).");
 
   const allClients = await fetchAllRows<ClientRow>(
-    (from, to) => admin.from("clients").select("id,account_name,public_name,orm,google_place_id,marketing_strategist").order("id").range(from, to),
+    (from, to) => admin.from("clients").select("id,account_name,public_name,orm,google_place_id,marketing_strategist").is("hidden_at", null).order("id").range(from, to),
     "clients",
   );
   const clients = allClients.filter(

@@ -19,7 +19,7 @@ export default async function PoobahClientWatchPage() {
     const [list, rows] = await Promise.all([
       listWatches(admin),
       fetchAllRows<{ id: number; account_name: string | null; public_name: string | null }>(
-        (from, to) => admin.from("clients").select("id,account_name,public_name").order("id").range(from, to),
+        (from, to) => admin.from("clients").select("id,account_name,public_name").is("hidden_at", null).order("id").range(from, to),
         "clients",
       ),
     ]);

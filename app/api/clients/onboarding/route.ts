@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const status = url.searchParams.get("status") ?? "active";
 
-  let query = supabase.from("clients").select("*").order("account_name", { ascending: true });
+  let query = supabase.from("clients").select("*").is("hidden_at", null).order("account_name", { ascending: true });
   if (status === "active") {
     query = query.eq("onboarding_status", "active");
   } else if (status === "complete") {

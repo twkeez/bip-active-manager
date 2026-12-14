@@ -23,6 +23,7 @@ export default async function ClientsPage() {
     .select(
       "id, account_name, marketing_strategist, onboarding_status, awaiting_website_launch, seo, ppc, smm, orm, blog, tier",
     )
+    .is("hidden_at", null)
     .order("account_name", { ascending: true });
 
   if (error) {

@@ -219,7 +219,7 @@ export async function findClient(
   let clients: ClientName[];
   try {
     clients = await fetchAllRows<ClientName>(
-      (from, to) => admin.from("clients").select("id,account_name,public_name").order("id").range(from, to),
+      (from, to) => admin.from("clients").select("id,account_name,public_name").is("hidden_at", null).order("id").range(from, to),
       "clients",
     );
   } catch (error) {
