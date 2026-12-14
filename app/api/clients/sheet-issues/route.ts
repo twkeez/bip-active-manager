@@ -4,9 +4,9 @@ import { alertPeopleIds } from "@/lib/clients/tracking-sheet-sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Closing an item in the Sheet issues box on Home. Only the sheet keepers
- * (the people ticked under "Who gets the emails" on the Team page) see the
- * box, so only they can close its items.
+ * Closing an item in the Sheet issues box on Home. Admins and the sheet
+ * keepers (the people ticked under "Who gets the emails" on the Team page)
+ * see the box, so they are the ones who can close its items.
  *
  *   { kind: "issue",  id, status: "fixed" | "dismissed" }   a row a sheet read couldn't match
  *   { kind: "report", id, status: "fixed" | "dismissed" }   a "This looks wrong" report
@@ -36,8 +36,8 @@ export async function POST(req: Request) {
   const admin = createAdminClient();
   try {
     const keepers = await alertPeopleIds(admin);
-    if (!keepers.includes(auth.profile.id)) {
-      return NextResponse.json({ error: "Only the people who get the sheet emails can close these." }, { status: 403 });
+    if (auth.profile.role !== "admin" && !keepers.includes(auth.profile.id)) {
+      return NextResponse.json({ error: "Only admins and the people who get the sheet emails can close these." }, { status: 403 });
     }
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not check who can close these." }, { status: 500 });

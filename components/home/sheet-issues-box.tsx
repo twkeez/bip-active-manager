@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { SheetIssuesBox as Box } from "@/lib/clients/sheet-issues";
+import type { SheetIssuesBox as Box, SheetLinks } from "@/lib/clients/sheet-issues";
 
 const TZ = "America/New_York";
 
@@ -13,18 +13,19 @@ function fmtDay(value: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: TZ });
 }
 
-const SHEET_LABEL = { tracking: "Tracking sheet", master: "Master Sheet" } as const;
+const SHEET_LABEL = { tracking: "Tracking sheet", master: "Master Sheet", build: "Client Services Tracking sheet" } as const;
 
 /**
- * Sheet issues: what the sheet keepers need to fix on the Master Sheet or the
- * tracking sheet. Shown only to them, and only when something is open.
+ * Sheet issues: what needs fixing on the Master Sheet, the tracking sheet or
+ * the Client Services Tracking sheet. Shown to admins and the sheet keepers,
+ * and only when something is open.
  */
 export default function SheetIssuesBox({
   box,
   sheetLinks,
 }: {
   box: Box;
-  sheetLinks: { master: string; tracking: string };
+  sheetLinks: SheetLinks;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -123,9 +124,10 @@ export default function SheetIssuesBox({
         )}
 
         <p className="text-xs text-bip-muted">
-          Only the people who get the sheet emails see this. The sheets are read each morning: an issue that&apos;s fixed on the
-          sheet closes then, and &ldquo;Fixed on the sheet&rdquo; comes back if the next read still finds it. &ldquo;Not a
-          problem&rdquo; stays closed while the row stays the same.
+          Admins and the people who get the sheet emails see this. The Master Sheet and the tracking sheet are read each
+          morning: an issue that&apos;s fixed on the sheet closes then, and &ldquo;Fixed on the sheet&rdquo; comes back if the
+          next read still finds it. &ldquo;Not a problem&rdquo; stays closed while the row stays the same. The Client Services
+          Tracking sheet isn&apos;t read, so its issues stay until someone closes them.
         </p>
       </div>
     </section>

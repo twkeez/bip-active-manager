@@ -7,7 +7,7 @@ import { waitTone, WAIT_THRESHOLDS } from "@/lib/basecamp/response-report";
 import { predatesReportTracking, REPORT_TRACKING_BEGAN, type HomeSummary, type HomeView as View } from "@/lib/home/home-summary";
 import { monthLabel, STATE_LABELS, type MonthKey } from "@/lib/reporting/monthly";
 import SheetIssuesBox from "@/components/home/sheet-issues-box";
-import type { SheetIssuesBox as SheetIssues } from "@/lib/clients/sheet-issues";
+import type { SheetIssuesBox as SheetIssues, SheetLinks } from "@/lib/clients/sheet-issues";
 
 const TZ = "America/New_York";
 
@@ -64,7 +64,7 @@ export default function HomeView({
   monthlyLoad: { error: string | null; warnings: string[]; statesTracked: boolean };
   /** Only for the sheet keepers; null hides the box. */
   sheetIssues: SheetIssues | null;
-  sheetLinks: { master: string; tracking: string };
+  sheetLinks: SheetLinks;
 }) {
   const label = monthLabel(month);
   const mine = view === "mine";

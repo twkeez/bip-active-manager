@@ -90,6 +90,14 @@ describe("planIssueChanges", () => {
     expect(changes.gone).toEqual([2]);
   });
 
+  it("never closes a Client Services Tracking sheet issue on a read, since that sheet isn't read", () => {
+    const changes = planIssueChanges(
+      [{ id: 5, issue_key: "build:marketing:rivertown animal hospital", sheet: "build", text: "r", status: "open" }],
+      { tracking: [], master: [] },
+    );
+    expect(changes.gone).toEqual([]);
+  });
+
   it("opens each issue once even when it's found twice", () => {
     const changes = planIssueChanges([], { tracking: [issue("a"), issue("a")], master: null });
     expect(changes.open).toHaveLength(1);

@@ -35,8 +35,8 @@ export default async function ClientsPage() {
     );
   }
 
-  // Sheet issues live on Home. A sheet keeper who can't open Home (not an
-  // admin, or on the team app) sees them here, where their app opens.
+  // Sheet issues live on Home. An admin or sheet keeper who can't open Home
+  // (not an admin, or on the team app) sees them here, where their app opens.
   const profile = await getProfile(supabase);
   const isAdmin = profile?.role === "admin";
   const homeReachable = isAdmin && getAppMode() === "full";

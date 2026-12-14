@@ -21,7 +21,11 @@ import { getMasterSheetId, getTrackingSheetId } from "@/lib/google/master-sheet-
 
 export const SHEET_ISSUES_SQL = "supabase/migrations/20261211210000_sheet_issues.sql";
 
-export type SheetName = "tracking" | "master";
+/**
+ * "build" is the Client Services Tracking sheet (websites in build). The app
+ * doesn't read it; its issues are logged by hand and closed by a person.
+ */
+export type SheetName = "tracking" | "master" | "build";
 
 export type FoundIssue = { key: string; sheet: SheetName; text: string };
 
@@ -130,7 +134,9 @@ export function planIssueChanges(
   }
   for (const row of openByKey.values()) {
     if (current.has(row.issue_key)) continue;
-    if (found[row.sheet] === null) continue;
+    // Only a sheet that was read this time can say an issue is gone. The
+    // build sheet isn't read, so its issues stay until a person closes them.
+    if (row.sheet === "build" || found[row.sheet] === null) continue;
     changes.gone.push(row.id);
   }
   return changes;
@@ -284,8 +290,8 @@ export type SheetIssuesBox = {
 };
 
 /**
- * The Home box, for the sheet keepers only. Null for anyone else, so nothing
- * shows. When the settings can't be read, admins see why and others see nothing.
+ * The Home box, for admins and the sheet keepers. Null for anyone else, so
+ * nothing shows. When the settings can't be read, admins see why and others see nothing.
  */
 export async function loadSheetIssuesBox(
   admin: SupabaseClient,
@@ -299,7 +305,8 @@ export async function loadSheetIssuesBox(
       ? { error: error instanceof Error ? error.message : "Could not read who sees sheet issues.", issues: [], reports: [] }
       : null;
   }
-  if (!keepers.includes(viewer.id)) return null;
+  // Admins (Tom, Dec 14: "an alert on admins home") and the sheet keepers.
+  if (!viewer.isAdmin && !keepers.includes(viewer.id)) return null;
 
   const box: SheetIssuesBox = { error: null, issues: [], reports: [] };
   const problems: string[] = [];
@@ -330,9 +337,15 @@ export async function loadSheetIssuesBox(
 }
 
 /** Where the box's sheet names link to. */
-export function sheetLinks(): { master: string; tracking: string } {
+/** Client Services Tracking 2026, Active Projects tab: websites in build. */
+const BUILD_SHEET_URL = "https://docs.google.com/spreadsheets/d/1w1Nn4a-rPb9JPRQ1PjB14EmyTgLRTjPyMTEDnQ2bg20/edit#gid=186351922";
+
+export type SheetLinks = Record<SheetName, string>;
+
+export function sheetLinks(): SheetLinks {
   return {
     master: `https://docs.google.com/spreadsheets/d/${getMasterSheetId()}/edit`,
     tracking: `https://docs.google.com/spreadsheets/d/${getTrackingSheetId()}/edit`,
+    build: BUILD_SHEET_URL,
   };
 }
