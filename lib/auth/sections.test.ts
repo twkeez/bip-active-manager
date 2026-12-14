@@ -77,9 +77,9 @@ describe("a strategist with Playbook", () => {
     expect(decideRoleGate("/playbook", null, ["playbook"])).toBe("block");
   });
 
-  it("sees those pages in the sidebar on the full build, and only Clients on the team build", () => {
-    expect(sidebarFor(["playbook"], "full")).toEqual(["/dashboard/clients", "/services", "/playbook"]);
-    expect(sidebarFor(["playbook"], "team")).toEqual(["/dashboard/clients"]);
+  it("sees those pages in the sidebar on the full build, and only Client Watch and Clients on the team build", () => {
+    expect(sidebarFor(["playbook"], "full")).toEqual(["/client-watch", "/dashboard/clients", "/services", "/playbook"]);
+    expect(sidebarFor(["playbook"], "team")).toEqual(["/client-watch", "/dashboard/clients"]);
   });
 });
 
@@ -98,8 +98,8 @@ describe("a strategist with Reporting", () => {
   });
 
   it("sees Monthly reports in the sidebar on the full build", () => {
-    expect(sidebarFor(["reporting"], "full")).toEqual(["/dashboard/clients", "/reporting"]);
-    expect(sidebarFor(["reporting"], "team")).toEqual(["/dashboard/clients"]);
+    expect(sidebarFor(["reporting"], "full")).toEqual(["/client-watch", "/dashboard/clients", "/reporting"]);
+    expect(sidebarFor(["reporting"], "team")).toEqual(["/client-watch", "/dashboard/clients"]);
   });
 });
 

@@ -6,6 +6,8 @@ import { parseGrants } from "@/lib/auth/sections";
 import TeamManager, { type SheetPreview, type TeamMember } from "@/components/team/team-manager";
 import { loadSheetRoster } from "@/lib/basecamp/sheet-roster";
 import { describeIssues, previewStrategistSync, sheetNameFor } from "@/lib/clients/sheet-strategists";
+import { loadTrackingPanel } from "@/lib/clients/tracking-panel";
+import { loadHiddenPanel } from "@/lib/clients/hidden-clients";
 
 type ProfileRow = Omit<TeamMember, "grants" | "sheetName" | "matchName" | "sheetClients"> & {
   section_grants?: unknown;
@@ -44,9 +46,10 @@ export default async function TeamPage() {
 
   // What the next sheet refresh would do, worked out from the stored copy of the
   // sheet (no Google read). Shown, never applied, from here.
+  const roster = await loadSheetRoster(admin);
   let preview: SheetPreview;
   try {
-    const plan = await previewStrategistSync(admin, await loadSheetRoster(admin));
+    const plan = await previewStrategistSync(admin, roster);
     preview = {
       error: null,
       clientsPerPerson: Object.fromEntries(plan.clientsPerPerson),
@@ -72,6 +75,13 @@ export default async function TeamPage() {
     };
   }
 
+  // What copying services and hours from the tracking sheet would change, from
+  // the stored copies (no Google read). Applied only when copying is on.
+  const tracking = await loadTrackingPanel(admin, roster);
+
+  // Clients not on the Master Sheet, to hide by hand, and the hidden ones, to bring back.
+  const hiddenClients = await loadHiddenPanel(admin, roster);
+
   const members: TeamMember[] = (result.data ?? []).map(({ section_grants, sheet_name, ...member }) => ({
     ...member,
     grants: member.role === "strategist" ? parseGrants(section_grants) : [],
@@ -87,6 +97,8 @@ export default async function TeamPage() {
       grantsColumn={grantsColumn}
       sheetNameColumn={sheetNameColumn}
       preview={preview}
+      tracking={tracking}
+      hiddenClients={hiddenClients}
     />
   );
 }

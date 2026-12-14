@@ -56,6 +56,7 @@ export async function runSocialSyncAll(
   const { data: clientsRaw, error: clientsError } = await admin
     .from("clients")
     .select("id, account_name")
+    .is("hidden_at", null)
     .order("account_name", { ascending: true });
   if (clientsError) throw new Error(clientsError.message);
 

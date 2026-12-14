@@ -97,7 +97,7 @@ export async function runMonthlyOrganicScan(
   if (!config) throw new Error("DataForSEO credentials are not configured on the server.");
 
   const clients = await fetchAllRows<RankClient>(
-    (from, to) => admin.from("clients").select("id,account_name,website,google_place_id").order("id").range(from, to),
+    (from, to) => admin.from("clients").select("id,account_name,website,google_place_id").is("hidden_at", null).order("id").range(from, to),
     "Clients",
   );
   const keywordRows = await fetchAllRows<{ client_id: number; keyword: string }>(

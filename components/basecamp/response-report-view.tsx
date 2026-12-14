@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BellRing, ExternalLink, MessageSquare } from "lucide-react";
+import { BellRing, Crown, ExternalLink } from "lucide-react";
 import NotifyStrategistDialog, { type StaffOption } from "@/components/basecamp/notify-strategist-dialog";
 import RowActionsMenu, { type RowAction } from "@/components/basecamp/row-actions-menu";
 import { StatTile, StatTiles } from "@/components/ui/stat-tile";
@@ -16,6 +16,8 @@ import { ACCOUNT_STATUS_LABEL, type AccountStatus } from "@/lib/clients/account-
 import type { BasecampProjectIgnoreRow } from "@/lib/clients/basecamp-project-ignores";
 import { isOverdue, openForLabel, type FollowupRow } from "@/lib/followups/followups";
 import { resolveStrategistContacts } from "@/lib/onboarding/expectation-people";
+import { calendarDate } from "@/lib/poobah/format";
+import { CLIENT_WATCH_NAME, notebookHref, type ClientNote } from "@/lib/poobah/notes";
 import {
   groupByWait,
   HEARD_THRESHOLDS,
@@ -132,6 +134,29 @@ function Side({
   );
 }
 
+/** The notebook under a client's name: its status date, whether it's out of date, and open items. */
+function NoteLine({ note }: { note: ClientNote | undefined }) {
+  if (!note || !note.statusDay) {
+    return (
+      <p className="truncate text-[11px] text-bip-muted">
+        No status yet{note && note.openItems > 0 ? ` · ${note.openItems} open ${note.openItems === 1 ? "item" : "items"}` : ""}
+      </p>
+    );
+  }
+  const outOfDate = note.freshness.state === "out_of_date";
+  return (
+    <p className="truncate text-[11px] text-bip-muted" title={note.status ?? undefined}>
+      Status {calendarDate(note.statusDay)}
+      {outOfDate && (
+        <span className="ml-1 rounded-full bg-amber-500/15 px-1.5 font-medium text-amber-100" title={note.freshness.state === "out_of_date" ? note.freshness.reason : undefined}>
+          out of date
+        </span>
+      )}
+      {note.openItems > 0 && ` · ${note.openItems} open ${note.openItems === 1 ? "item" : "items"}`}
+    </p>
+  );
+}
+
 export default function ResponseReportView({
   rows,
   otherRows = [],
@@ -144,9 +169,18 @@ export default function ResponseReportView({
   loadError,
   initialStatus,
   tabs,
+  notes = {},
+  canManage = true,
 }: {
-  /** Projects | Follow-ups, for admins. */
+  /** Tabs and checks shown above the report. */
   tabs?: ReactNode;
+  /** Each client's Client Watch notebook, by client id. A client with none opens the page that starts one. */
+  notes?: Record<number, ClientNote>;
+  /**
+   * Admins: Notify, dismiss, low contact, cancelling/former and stop tracking.
+   * Strategists see the report and open notebooks, without those.
+   */
+  canManage?: boolean;
   /** From ?status= in the address; the page opens on "Waiting on us" otherwise. */
   initialStatus?: StatusFilter | null;
   /** Master Sheet clients with a Package, or every project when the roster could not be read. */
@@ -365,7 +399,7 @@ export default function ResponseReportView({
     if (
       next !== "active" &&
       !window.confirm(
-        `Mark ${row.account_name} as ${ACCOUNT_STATUS_LABEL[next].toLowerCase()}? It comes off the Response Report and moves to the Excluded list at the bottom, where it can be put back.`,
+        `Mark ${row.account_name} as ${ACCOUNT_STATUS_LABEL[next].toLowerCase()}? It comes off Client Watch and moves to the Excluded list at the bottom, where it can be put back.`,
       )
     ) {
       return;
@@ -473,15 +507,26 @@ export default function ResponseReportView({
     return (
       <tr key={r.row_key ?? r.basecamp_project_id} className="border-b border-bip-border last:border-0 hover:bg-bip-fill/50">
         <td className="min-w-0 px-3 py-2 align-top">
-          <a
-            href={basecampProjectUrl(r.basecamp_project_id)}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={`${r.account_name} (opens in Basecamp)`}
-            className="block truncate text-sm font-medium text-bip-text hover:text-bip-accent"
-          >
-            {r.account_name}
-          </a>
+          {r.client_id != null ? (
+            <Link
+              href={notebookHref(r.client_id, notes[r.client_id])}
+              title={`Open ${r.account_name}'s Client Watch page`}
+              className="block truncate text-sm font-medium text-bip-text hover:text-bip-accent"
+            >
+              {r.account_name}
+            </Link>
+          ) : (
+            <a
+              href={basecampProjectUrl(r.basecamp_project_id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`${r.account_name} (opens in Basecamp)`}
+              className="block truncate text-sm font-medium text-bip-text hover:text-bip-accent"
+            >
+              {r.account_name}
+            </a>
+          )}
+          {r.client_id != null && <NoteLine note={notes[r.client_id]} />}
           <p className="truncate text-xs text-bip-muted">
             {r.client_id == null ? "No client record" : r.marketing_strategist || "\u00a0"}
             {r.is_low_contact === true && " · Low contact"}
@@ -525,7 +570,7 @@ export default function ResponseReportView({
           )}
           {followup && (
             <Link
-              href="/response-report?tab=followups"
+              href="/client-watch?tab=followups"
               title={`Follow-up sent to ${followup.recipient_email}`}
               className={`mt-1 block w-fit max-w-full truncate rounded-full px-2 py-0.5 text-[11px] font-medium ${
                 isOverdue(followup, now) ? "bg-red-500/15 text-red-200" : "bg-sky-500/15 text-sky-100"
@@ -604,6 +649,17 @@ export default function ResponseReportView({
                 </button>
               </div>
             </div>
+          ) : !canManage ? (
+            <a
+              href={basecampProjectUrl(r.basecamp_project_id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-bip-border px-2 text-xs text-bip-text hover:border-bip-accent"
+              title="Open this client's Basecamp project"
+            >
+              Basecamp
+              <ExternalLink size={11} />
+            </a>
           ) : (
             <div className="flex items-center justify-end gap-1.5">
               <button
@@ -627,15 +683,15 @@ export default function ResponseReportView({
 
   return (
     <ToolPage
-      title="Basecamp Response Report"
-      icon={MessageSquare}
+      title={CLIENT_WATCH_NAME}
+      icon={Crown}
       maxWidth="6xl"
       description={
         rosterApplied
-          ? `Every Master Sheet client with a Package: who spoke last, when we last replied and who replied, and when the client last reached out. ${summary.total} clients${
+          ? `${canManage ? "Every Master Sheet client with a Package" : "Your Master Sheet clients with a Package"}: who is waiting on whom in Basecamp, and each client's notes. Click a client to open its page. ${summary.total} clients${
               excludedRows.length ? ` · ${excludedRows.length} excluded as cancelling or former` : ""
-            } · ${shapedOther.length} other Basecamp projects kept apart · last sync ${fmtSync(lastSyncedAt)}.`
-          : `Every Basecamp project with who spoke last, when we last replied and who replied, and when the client last reached out. ${summary.total} projects · last sync ${fmtSync(lastSyncedAt)}.`
+            }${canManage ? ` · ${shapedOther.length} other Basecamp projects kept apart` : ""} · Basecamp last read ${fmtSync(lastSyncedAt)}.`
+          : `Every Basecamp project with who spoke last, when we last replied and who replied, and when the client last reached out. ${summary.total} projects · Basecamp last read ${fmtSync(lastSyncedAt)}.`
       }
     >
       {tabs}
@@ -667,7 +723,7 @@ export default function ResponseReportView({
           {notice && (
             <p className="text-sm text-emerald-400">
               {notice}{" "}
-              <Link href="/response-report?tab=followups" className="underline">
+              <Link href="/client-watch?tab=followups" className="underline">
                 See follow-ups
               </Link>
             </p>

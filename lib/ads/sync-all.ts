@@ -51,6 +51,7 @@ export async function runAdsSyncAll(admin: SupabaseClient): Promise<SyncAllSumma
   const { data: clientsRaw, error: clientsError } = await admin
     .from("clients")
     .select("id, account_name, ads_customer_id")
+    .is("hidden_at", null)
     .order("account_name", { ascending: true });
   if (clientsError) {
     throw new Error(clientsError.message);

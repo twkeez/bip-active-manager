@@ -56,7 +56,8 @@ describe("activeHref", () => {
 });
 
 describe("what a strategist sees", () => {
-  it("is still only Clients, on either deployment", () => {
+  // Client Watch joined Clients on Dec 14, 2026 (the merge; Tom: "Build it all").
+  it("is Client Watch and Clients, on either deployment", () => {
     for (const mode of ["full", "team"] as const) {
       const seen = NAV_SECTIONS.flatMap((section) =>
         visibleItems(
@@ -65,7 +66,7 @@ describe("what a strategist sees", () => {
           (href) => isNavItemVisibleForRole(href, mode, false),
         ),
       ).map((item) => item.href);
-      expect(seen).toEqual(["/dashboard/clients"]);
+      expect(seen).toEqual(["/client-watch", "/dashboard/clients"]);
     }
   });
 

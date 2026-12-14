@@ -110,7 +110,7 @@ export async function runReviewThemes(admin: SupabaseClient, options: { clientId
   const config = getDataForSeoConfig();
   if (!config) throw new Error("DataForSEO is not configured (DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD).");
   const all = await fetchAllRows<ClientRow>(
-    (from, to) => admin.from("clients").select("id,account_name,public_name,orm,google_place_id").order("id").range(from, to),
+    (from, to) => admin.from("clients").select("id,account_name,public_name,orm,google_place_id").is("hidden_at", null).order("id").range(from, to),
     "clients",
   );
   const clients = all.filter((c) => isReputationClient(c.orm) && (c.google_place_id ?? "").trim() && (!options.clientIds || options.clientIds.includes(c.id)));

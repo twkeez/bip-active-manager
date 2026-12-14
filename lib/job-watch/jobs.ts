@@ -17,14 +17,26 @@ export type WatchedJob = {
 };
 
 export const WATCHED_JOBS: WatchedJob[] = [
-  // Longest normal gap: Sunday 15:00 UTC to Monday 11:00 UTC, 20h.
-  { key: "basecamp-watch", name: "Basecamp watch", schedule: "every 30 min on weekdays, daily at weekends", overdueAfterHours: 21 },
+  // Once a day at 11:00 UTC (6 AM Eastern in winter, 7 AM in summer) since
+  // Dec 14, 2026 (Tom: one morning pull per source is enough). Longest normal
+  // gap: 24h; plus two hours of slack.
+  { key: "basecamp-watch", name: "Basecamp watch", schedule: "every morning at 6 AM Eastern", overdueAfterHours: 26 },
   { key: "routines", name: "Routines", schedule: "hourly", overdueAfterHours: 3 },
   { key: "ads-sync", name: "Google Ads sync", schedule: "nightly", overdueAfterHours: 26 },
   { key: "social-sync", name: "Social sync", schedule: "nightly", overdueAfterHours: 26 },
   { key: "seo-sync", name: "Search Console sync", schedule: "nightly", overdueAfterHours: 26 },
   { key: "ga4-sync", name: "Google Analytics sync", schedule: "nightly", overdueAfterHours: 26 },
   { key: "gbp-sync", name: "Business Profile sync", schedule: "nightly", overdueAfterHours: 26 },
+  // Daily at 09:40 UTC from go-live (Dec 2026): deletes synced copies
+  // nothing reads (lib/maintenance/prune.ts). watchedFrom is set to its first
+  // scheduled run so it isn't "overdue" before it has had a chance to run.
+  {
+    key: "prune",
+    name: "Database cleanup",
+    schedule: "every morning, after the syncs",
+    overdueAfterHours: 26,
+    watchedFrom: "2026-12-15T09:40:00Z",
+  },
   {
     key: "review-alerts",
     name: "Review Pulse alerts",

@@ -248,10 +248,20 @@ export default function BasecampProjectMatcher(props: Props) {
       // refused change explains itself.
       const skipped: Array<{ clientId: number; reason: string }> = payload?.skipped ?? [];
       // A sheet refresh also rewrites who sees which client; say what it did.
-      const whoSees: { changed: number; problems: string[] } | undefined = payload?.strategists;
+      const whoSees:
+        | { changed: number; problems: string[]; tracking?: { read: number | null; copying: boolean; changed: number } }
+        | undefined = payload?.strategists;
+      const tracking = whoSees?.tracking;
+      const trackingNote = tracking
+        ? tracking.read == null
+          ? ""
+          : ` Tracking sheet read (${tracking.read} accounts)${
+              tracking.copying ? `; services and hours changed for ${tracking.changed} client${tracking.changed === 1 ? "" : "s"}.` : "; copying onto clients is off."
+            }`
+        : "";
       const whoSeesNote = whoSees
-        ? ` Who sees which client: ${whoSees.changed} client${whoSees.changed === 1 ? "" : "s"} changed.${
-            whoSees.problems.length ? ` Names to fix: ${whoSees.problems.join("; ")}` : ""
+        ? ` Who sees which client: ${whoSees.changed} client${whoSees.changed === 1 ? "" : "s"} changed.${trackingNote}${
+            whoSees.problems.length ? ` To fix: ${whoSees.problems.join("; ")}` : ""
           }`
         : "";
       setNote(

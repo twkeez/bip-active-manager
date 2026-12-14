@@ -84,6 +84,11 @@ export type SheetRoster = {
   sharedProjects: SharedProject[];
   /** Roster rows whose Strategist is blank or a placeholder such as "NEED". */
   needsStrategist: string[];
+  /**
+   * Clients whose practice is on the sheet with no Package, matched the same
+   * way as roster rows. They stay in the app with no services or hours.
+   */
+  noPackageClientIds: number[];
 };
 
 export const PLACEHOLDER_STRATEGISTS = new Set(["need", "needed", "tbd", "?", "n/a", "na", "none"]);
@@ -139,9 +144,9 @@ export function buildSheetRoster(sheet: RosterSheetRow[], clients: RosterClient[
   }
 
   const entries: RosterEntry[] = [];
+  const noPackage = new Set<number>();
   for (const row of sheet) {
     const packageValue = trimmed(row.packageValue);
-    if (!packageValue) continue;
 
     // A saved sheet name is a person's answer, so it outranks a name that
     // merely happens to be the same.
@@ -149,6 +154,11 @@ export function buildSheetRoster(sheet: RosterSheetRow[], clients: RosterClient[
     const named = byName.get(row.normalizedName) ?? [];
     const hits = saved.length ? saved : named;
     const matchedBy = saved.length ? "saved_name" : "name";
+
+    if (!packageValue) {
+      if (hits.length === 1) noPackage.add(hits[0]!.id);
+      continue;
+    }
 
     const base = {
       practiceName: row.practiceName,
@@ -224,6 +234,8 @@ export function buildSheetRoster(sheet: RosterSheetRow[], clients: RosterClient[
     needsStrategist: entries
       .filter((entry) => !entry.strategist || PLACEHOLDER_STRATEGISTS.has(entry.strategist.toLowerCase()))
       .map((entry) => entry.practiceName),
+    // A client that also has a Package row is a roster client, not this.
+    noPackageClientIds: [...noPackage].filter((id) => !practiceByClient.has(id)).sort((a, b) => a - b),
   };
 }
 
@@ -250,6 +262,7 @@ const EMPTY: SheetRoster = {
   sharedProjects: [],
   counts: { inScope: 0, ready: 0, noProject: 0, unmatched: 0, ambiguous: 0 },
   needsStrategist: [],
+  noPackageClientIds: [],
 };
 
 type StoredRow = {

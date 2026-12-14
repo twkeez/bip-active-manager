@@ -5,7 +5,7 @@ import { PoobahError } from "./validate";
 
 /**
  * A watched client's Basecamp conversation, read from what BIP Control already
- * syncs (every 30 minutes on weekdays): each post with its words, and the
+ * syncs (once each morning, at 6 AM Eastern): each post with its words, and the
  * Response Report's "who is waiting on whom". For Claude through the
  * connector, so a status update can say what the client is asking for.
  *
@@ -16,8 +16,8 @@ import { PoobahError } from "./validate";
 
 /** Posts stored before this date have no words: the sync kept only who and when. */
 export const POST_TEXT_SINCE = "2026-09-29";
-/** A weekday sync runs every 30 minutes; older than this means something stopped. */
-const STALE_AFTER_HOURS = 3;
+/** The sync runs once each morning; older than a day plus slack means something stopped. */
+const STALE_AFTER_HOURS = 26;
 
 type EventRow = {
   id: number;
@@ -206,7 +206,7 @@ export async function loadBasecampActivity(
       note: !lastSynced
         ? "Basecamp has never synced; there is nothing to trust here."
         : stale
-          ? `STALE: Basecamp last synced ${Math.round(ageHours)} hours ago. Anything newer is missing. (Syncs run every 30 minutes on weekdays and once a day at weekends, so a weekend gap can be normal.)`
+          ? `STALE: Basecamp last synced ${Math.round(ageHours)} hours ago. Anything newer is missing. (Basecamp is read once each morning at 6 AM Eastern, plus whenever someone presses Sync Basecamp on a client page.)`
           : `Basecamp synced ${Math.round(ageHours * 60)} minutes ago.`,
     },
     window: { since, until: new Date().toISOString() },

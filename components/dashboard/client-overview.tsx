@@ -29,7 +29,7 @@ import {
 import { norm } from "@/lib/clients/service-active";
 import { searchConsoleNote, searchConsoleNotConnected } from "@/lib/seo/search-console-access";
 import { clientPlanSummary } from "@/lib/services/client-plan";
-import ClientPlanEditor from "@/components/dashboard/client-plan-editor";
+import SheetFixForm from "@/components/clients/sheet-fix-form";
 import ClientExpectationsNote from "@/components/dashboard/client-expectations-note";
 import type { ClientWorkspaceInitialData } from "@/lib/dashboard/client-workspace-types";
 import type { ClientBackground } from "@/lib/dashboard/load-client-background";
@@ -1113,30 +1113,25 @@ export default function ClientOverview({
             </a>
             <LowContactToggle clientId={client.id} lowContact={client.is_low_contact === true} accent={T.pink} />
             <AccountStatusSelect clientId={client.id} status={accountStatusOf(client.account_status)} />
-            {/* Admin-only: a tier change is a billing change, and team members
-                can open this page. */}
-            {isAdminUser && !editingPlan && (
+            {/* Services and hours come from the Marketing Services Tracking
+                sheet (lib/clients/tracking-sheet.ts), so they aren't changed
+                here. Anyone on the account can say the sheet looks wrong. */}
+            {!editingPlan && (
               <button
                 type="button"
                 onClick={() => setEditingPlan(true)}
                 style={{ color: T.pink }}
                 className="text-[11.5px] font-semibold hover:underline"
+                title="Services and hours come from the Marketing Services Tracking sheet"
               >
-                Change plan
+                This looks wrong
               </button>
             )}
           </div>
           {editingPlan && (
-            <ClientPlanEditor
+            <SheetFixForm
               clientId={client.id}
-              plan={{
-                seo: client.seo ?? "",
-                ppc: client.ppc ?? "",
-                smm: client.smm ?? "",
-                blog: client.blog ?? "",
-                orm: client.orm ?? "",
-              }}
-              onboardingStatus={client.onboarding_status ?? null}
+              values={client}
               accent={T.pink}
               onClose={() => setEditingPlan(false)}
             />

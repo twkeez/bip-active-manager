@@ -23,6 +23,7 @@ export async function loadPlanInputs(
     admin
       .from("clients")
       .select("id, account_name, marketing_strategist, tier, is_low_contact, basecamp_project_id, seo, ppc, smm, blog, orm")
+      .is("hidden_at", null)
       .order("account_name"),
     admin.from("basecamp_projects").select("basecamp_project_id, client_id").not("client_id", "is", null),
     admin.from("basecamp_project_ignores").select("basecamp_project_id, reason"),

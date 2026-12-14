@@ -51,6 +51,13 @@ export const TEAM_PAGES = [
   // API namespace below.
   "/client-document",
 
+  // Client Watch: who is waiting on whom in Basecamp, and a notebook per
+  // client. The team sees and edits only their own clients there (Tom, Dec 14,
+  // 2026: "Build it all"); the pages and the poobah-client-watch API check it.
+  // The old Response Report address sends people to it.
+  "/client-watch",
+  "/response-report",
+
   // The team guide (what every sidebar link is for) and its print view.
   "/guide",
   "/guide-print",
@@ -98,6 +105,8 @@ export const TEAM_API_NAMESPACES = [
   "organic-rank",
   "places",
   "playbook",
+  // Client Watch notebooks; every route checks the client is the caller's.
+  "poobah-client-watch",
   "reporting",
   "reports",
   "seo",
@@ -118,8 +127,9 @@ export const TEAM_API_NAMESPACES = [
  * by TEAM_PAGES; this only decides what gets a link.
  *
  * Narrowed to Clients alone on 2026-08-28. Widen by adding routes here.
+ * Client Watch added Dec 14, 2026.
  */
-export const TEAM_NAV = ["/dashboard/clients", "/guide"];
+export const TEAM_NAV = ["/client-watch", "/dashboard/clients", "/guide"];
 
 /** Prefix match that respects path segments, so /reports doesn't match /reportsfoo. */
 function matchesPrefix(pathname: string, prefix: string): boolean {

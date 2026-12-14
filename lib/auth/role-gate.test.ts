@@ -25,17 +25,21 @@ describe("role gate", () => {
   it("blocks strategists from admin pages and admin APIs", () => {
     for (const path of [
       "/home",
-      "/response-report",
       "/coal-mines",
       "/team",
       "/ai-spend",
       "/api/team/role",
       "/api/team/invite",
       "/api/coal-mines/canaries",
-      "/api/poobah-client-watch",
       "/api/website-audits",
     ]) {
       expect(decideRoleGate(path, "strategist"), path).toBe("block");
+    }
+  });
+
+  it("lets strategists into Client Watch, whose routes check each client", () => {
+    for (const path of ["/client-watch", "/client-watch/12", "/response-report", "/api/poobah-client-watch/12"]) {
+      expect(decideRoleGate(path, "strategist"), path).toBe("allow");
     }
   });
 

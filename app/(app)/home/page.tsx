@@ -6,6 +6,8 @@ import { buildHomeSummary, chooseHomeView, strategistNames, viewerSheetNames } f
 import { loadMonthlyList } from "@/lib/reporting/monthly-list";
 import { defaultReportMonth } from "@/lib/reporting/monthly";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { loadSheetIssuesBox, sheetLinks } from "@/lib/clients/sheet-issues";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +28,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const isAdmin = profile?.role === "admin";
   const month = defaultReportMonth();
 
-  const [report, monthly] = await Promise.all([loadRosterReport(supabase), loadMonthlyList(supabase, month, isAdmin)]);
+  const [report, monthly, sheetIssues] = await Promise.all([
+    loadRosterReport(supabase),
+    loadMonthlyList(supabase, month, isAdmin),
+    // Only the sheet keepers get a box; null for everyone else.
+    loadSheetIssuesBox(createAdminClient(), { id: user.id, isAdmin }),
+  ]);
 
   // My clients: roster clients whose Strategist on the Master Sheet names you.
   // The Name on the Master Sheet column ships as SQL run by hand; until it is,
@@ -79,6 +86,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         loadError: report.loadError,
       }}
       monthlyLoad={{ error: monthly.error, warnings: monthly.warnings, statesTracked: monthly.statesTracked }}
+      sheetIssues={sheetIssues}
+      sheetLinks={sheetLinks()}
     />
   );
 }

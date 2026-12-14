@@ -25,7 +25,10 @@ export default async function ClientSnapshotIndexPage() {
   const page = <T,>(table: string, select: string) =>
     fetchAllRows<T>((from, to) => admin.from(table).select(select).order("id").range(from, to), table);
   const [clients, publications, links, recipients, sends] = await Promise.all([
-    page<{ id: number; account_name: string; public_name: string | null }>("clients", "id,account_name,public_name"),
+    fetchAllRows<{ id: number; account_name: string; public_name: string | null }>(
+      (from, to) => admin.from("clients").select("id,account_name,public_name").is("hidden_at", null).order("id").range(from, to),
+      "clients",
+    ),
     page<{ id: number; client_id: number; published_at: string }>("client_snapshot_publications", "id,client_id,published_at"),
     page<{ id: number; client_id: number; revoked_at: string | null; view_count: number; last_viewed_at: string | null }>(
       "client_snapshot_links",

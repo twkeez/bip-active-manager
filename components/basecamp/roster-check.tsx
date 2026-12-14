@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { ReportIntegrity } from "@/lib/basecamp/roster-report";
-import type { LoadedSheetRoster, RosterEntry } from "@/lib/basecamp/sheet-roster";
+import type { LoadedSheetRoster } from "@/lib/basecamp/sheet-roster";
 
 /**
- * The Master Sheet roster, stated plainly at the top of the Response Report:
- * how many clients the sheet says to cover, how many were matched, and every
- * one that was not. Nothing is left out without being named.
+ * The Master Sheet roster, stated plainly at the top of Client Watch (admins):
+ * how many clients the sheet says to cover, how many were matched, and what
+ * could not be read. The names and Basecamp links to fix moved to Sheet issues
+ * on Home on Dec 14, 2026 (Tom: "Plan both", then "Build it all").
  */
 
 function readAt(value: string | null): string {
@@ -18,16 +19,6 @@ function readAt(value: string | null): string {
     timeZone: "America/Chicago",
     timeZoneName: "short",
   });
-}
-
-function why(entry: RosterEntry): string {
-  if (entry.state === "no_project") return `matched to ${entry.clientName}, which has no Basecamp project linked`;
-  if (entry.state === "ambiguous") {
-    return `${entry.candidates.length} clients have this name: ${entry.candidates.map((c) => `#${c.clientId}`).join(", ")}`;
-  }
-  return entry.candidates.length
-    ? `no client has this exact name. Closest: ${entry.candidates.map((c) => `${c.clientName} (#${c.clientId})`).join(", ")}`
-    : "no client has this name";
 }
 
 export default function RosterCheck({
@@ -49,7 +40,6 @@ export default function RosterCheck({
 
   const { counts } = roster;
   const unsettled = roster.entries.filter((entry) => entry.state !== "ready");
-  const shared = roster.sharedProjects.filter((project) => project.kind === "shared");
   const wiringProblems = roster.sharedProjects.filter((project) => project.kind === "problem");
   const failed = integrity?.failed ?? [];
   const problems = integrity?.problems ?? [];
@@ -77,7 +67,7 @@ export default function RosterCheck({
         <p className="text-bip-text">
           <span className="font-medium">Master Sheet roster:</span> {counts.inScope} clients have a Package.{" "}
           {counts.ready} of {counts.inScope} are matched to a client with a Basecamp project
-          {unsettled.length > 0 ? `; ${unsettled.length} are not (listed below).` : "."}
+          {unsettled.length > 0 ? `; ${unsettled.length} are not.` : "."}
         </p>
       )}
       <p className="mt-1 text-xs text-bip-muted">
@@ -114,85 +104,15 @@ export default function RosterCheck({
         </p>
       ))}
 
-      {unsettled.length > 0 && (
-        <ul className="mt-2 space-y-1 text-xs text-bip-text">
-          {unsettled.map((entry) => (
-            <li key={entry.practiceName}>
-              <span className="font-medium">{entry.practiceName}</span>
-              <span className="text-bip-muted">
-                {" "}
-                ({entry.strategist ?? "no strategist"}): {why(entry)}
-              </span>
-            </li>
-          ))}
-          <li className="text-bip-muted">
-            Fix these on{" "}
-            <Link href="/basecamp-projects" className="text-bip-accent hover:underline">
-              Project Wiring
-            </Link>
-            . Nothing is matched by guesswork.
-          </li>
-        </ul>
-      )}
-
-      {wiringProblems.length > 0 && (
-        <div className="mt-2 text-xs text-bip-text">
-          <p className="font-medium text-amber-200">
-            Wiring to fix: {wiringProblems.length} Basecamp {wiringProblems.length === 1 ? "project has" : "projects have"}{" "}
-            more than one client record pointing at {wiringProblems.length === 1 ? "it" : "them"}.
-          </p>
-          <ul className="mt-1 space-y-1">
-            {wiringProblems.map((project) => (
-              <li key={project.projectId}>
-                <a
-                  href={`https://basecamp.com/2175055/projects/${project.projectId}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-bip-accent hover:underline"
-                >
-                  Project {project.projectId}
-                </a>
-                <span className="text-bip-muted">
-                  :{" "}
-                  {project.claimants
-                    .map((c) => `${c.clientName} (#${c.clientId}${c.practiceName ? "" : ", not a Master Sheet client"})`)
-                    .join(" and ")}
-                </span>
-              </li>
-            ))}
-            <li className="text-bip-muted">
-              Usually one of these is a duplicate client record. Unlink it on{" "}
-              <Link href="/basecamp-projects" className="text-bip-accent hover:underline">
-                Project Wiring
-              </Link>
-              . The posts are still read once and shown on the report.
-            </li>
-          </ul>
-        </div>
-      )}
-
-      {(shared.length > 0 || roster.needsStrategist.length > 0) && (
-        <details className="mt-2 text-xs text-bip-muted">
-          <summary className="cursor-pointer hover:text-bip-text">
-            {[
-              shared.length > 0
-                ? `${shared.length} Basecamp ${shared.length === 1 ? "project is" : "projects are"} shared by two practices (fine)`
-                : null,
-              roster.needsStrategist.length > 0 ? `${roster.needsStrategist.length} have no strategist on the sheet` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </summary>
-          {shared.length > 0 && (
-            <p className="mt-1">
-              Sharing a project, each with its own row:{" "}
-              {shared.map((project) => project.claimants.map((c) => c.practiceName).join(" and ")).join("; ")}.
-            </p>
-          )}
-          {roster.needsStrategist.length > 0 && (
-            <p className="mt-1">Strategist blank or &quot;NEED&quot; on the sheet: {roster.needsStrategist.join(", ")}.</p>
-          )}
-        </details>
+      {(unsettled.length > 0 || wiringProblems.length > 0) && (
+        <p className="mt-2 text-xs text-bip-text">
+          {unsettled.length + wiringProblems.length} {unsettled.length + wiringProblems.length === 1 ? "name or link needs" : "names or links need"}{" "}
+          fixing: they are listed under Sheet issues on{" "}
+          <Link href="/home" className="text-bip-accent hover:underline">
+            Home
+          </Link>
+          . Nothing is matched by guesswork.
+        </p>
       )}
     </div>
   );

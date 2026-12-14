@@ -10,6 +10,7 @@ export async function GET() {
   const { data, error } = await supabase
     .from("clients")
     .select("id,account_name,sc_url,ga4_property_id")
+    .is("hidden_at", null)
     .order("account_name");
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

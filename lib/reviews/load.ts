@@ -37,6 +37,7 @@ export async function loadPulseClients(supabase: SupabaseClient, now: Date = new
       supabase
         .from("clients")
         .select("id,account_name,public_name,orm,google_place_id,city,state,marketing_strategist")
+        .is("hidden_at", null)
         .order("id")
         .range(from, to),
     "clients",

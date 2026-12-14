@@ -22,10 +22,12 @@ import {
  * Threads judged per run, newest first. Before 2026-10-27 every pending thread
  * went into one request: ~600 of them by October, whose answers overflowed the
  * output limit, so nothing was saved and the same ~150k-token request was
- * re-sent every 30 minutes (most of the month's AI bill). The rest wait for
- * the next run.
+ * re-sent every 30 minutes (most of the month's AI bill). Hence the batches
+ * below; anything past the last batch waits for the next run.
  */
 export const MAX_THREADS_PER_RUN = 40;
+/** Batches per run. The morning run reads a whole day of changes (up to 120 threads). */
+export const MAX_BATCHES_PER_RUN = 3;
 /** A thread quiet for longer than this is not news; it isn't classified. */
 export const MAX_THREAD_AGE_DAYS = 21;
 
@@ -109,61 +111,73 @@ export async function runThreadClassification(
     message: "Everything already read.",
   };
   if (allPending.length === 0) return empty;
-  // rows are newest first, so this keeps the most recent.
-  const pending = allPending.slice(0, MAX_THREADS_PER_RUN);
-
-  // Basecamp's topics feed truncates its excerpt at 100 characters, so pull the
-  // real last message for the handful about to be judged. A thread that cannot
-  // be read falls back to the excerpt — a fragment beats refusing to classify.
-  const latest = await fetchLatestThreadMessages(
-    pending
-      .filter((r) => r.basecamp_project_id)
-      .map((r) => ({
-        key: r.basecamp_recording_id,
-        projectId: r.basecamp_project_id as string,
-        messageId: r.basecamp_recording_id,
-      })),
-  );
-
-  const candidates: ThreadToClassify[] = pending.map((r) => ({
-    recordingId: r.basecamp_recording_id,
-    // Same fallback the canary uses. The classifier reads this as context, so
-    // a project with no client record must still arrive with a real name.
-    clientName:
-      (r.client_id != null ? names.get(r.client_id) : null) ??
-      r.basecamp_project_name?.trim() ??
-      `Basecamp project ${r.basecamp_project_id}`,
-    title: r.thread_title?.trim() || "(untitled thread)",
-    excerpt: (latest.get(r.basecamp_recording_id)?.content ?? r.thread_excerpt ?? "").slice(0, 4000),
-    weSpokeLast: r.is_internal === true,
-    lastAuthor: latest.get(r.basecamp_recording_id)?.authorName ?? null,
-    daysSince: daysSince(r.occurred_at),
-  }));
-
-  const verdicts = await classifyThreads(candidates);
-
-  // Keyed on thread_excerpt — the column the sync updates when a thread moves
-  // on. Storing the text we judged on would never compare equal once messages
-  // exceed the truncation limit, and every thread would look permanently unread.
-  const staleKeyById = new Map(
-    pending.map((r) => [r.basecamp_recording_id, r.thread_excerpt ?? null]),
-  );
+  // rows are newest first, so this keeps the most recent. Since Dec 14, 2026
+  // the watch runs once each morning rather than every 30 minutes, so one run
+  // takes up to MAX_BATCHES_PER_RUN batches, each its own request (one request
+  // per batch keeps every answer inside the output limit).
+  const pending = allPending.slice(0, MAX_THREADS_PER_RUN * MAX_BATCHES_PER_RUN);
   const classifiedAt = now.toISOString();
-
+  const candidates: ThreadToClassify[] = [];
+  const verdicts: Awaited<ReturnType<typeof classifyThreads>> = [];
   let written = 0;
-  for (const v of verdicts) {
-    const { error: updateError } = await admin
-      .from("basecamp_communication_events")
-      .update({
-        reply_need: v.replyNeed,
-        reply_need_reason: v.reason,
-        reply_need_escalated: v.escalated,
-        classified_excerpt: staleKeyById.get(v.recordingId) ?? null,
-        classified_at: classifiedAt,
-      })
-      .eq("basecamp_recording_id", v.recordingId)
-      .eq("kind", "message");
-    if (!updateError) written += 1;
+  let fullMessagesFetched = 0;
+
+  for (let start = 0; start < pending.length; start += MAX_THREADS_PER_RUN) {
+    const batch = pending.slice(start, start + MAX_THREADS_PER_RUN);
+    // Basecamp's topics feed truncates its excerpt at 100 characters, so pull the
+    // real last message for the handful about to be judged. A thread that cannot
+    // be read falls back to the excerpt — a fragment beats refusing to classify.
+    const latest = await fetchLatestThreadMessages(
+      batch
+        .filter((r) => r.basecamp_project_id)
+        .map((r) => ({
+          key: r.basecamp_recording_id,
+          projectId: r.basecamp_project_id as string,
+          messageId: r.basecamp_recording_id,
+        })),
+    );
+
+    const batchCandidates: ThreadToClassify[] = batch.map((r) => ({
+      recordingId: r.basecamp_recording_id,
+      // Same fallback the canary uses. The classifier reads this as context, so
+      // a project with no client record must still arrive with a real name.
+      clientName:
+        (r.client_id != null ? names.get(r.client_id) : null) ??
+        r.basecamp_project_name?.trim() ??
+        `Basecamp project ${r.basecamp_project_id}`,
+      title: r.thread_title?.trim() || "(untitled thread)",
+      excerpt: (latest.get(r.basecamp_recording_id)?.content ?? r.thread_excerpt ?? "").slice(0, 4000),
+      weSpokeLast: r.is_internal === true,
+      lastAuthor: latest.get(r.basecamp_recording_id)?.authorName ?? null,
+      daysSince: daysSince(r.occurred_at),
+    }));
+
+    const batchVerdicts = await classifyThreads(batchCandidates);
+    candidates.push(...batchCandidates);
+    verdicts.push(...batchVerdicts);
+    fullMessagesFetched += latest.size;
+
+    // Keyed on thread_excerpt — the column the sync updates when a thread moves
+    // on. Storing the text we judged on would never compare equal once messages
+    // exceed the truncation limit, and every thread would look permanently unread.
+    const staleKeyById = new Map(
+      batch.map((r) => [r.basecamp_recording_id, r.thread_excerpt ?? null]),
+    );
+
+    for (const v of batchVerdicts) {
+      const { error: updateError } = await admin
+        .from("basecamp_communication_events")
+        .update({
+          reply_need: v.replyNeed,
+          reply_need_reason: v.reason,
+          reply_need_escalated: v.escalated,
+          classified_excerpt: staleKeyById.get(v.recordingId) ?? null,
+          classified_at: classifiedAt,
+        })
+        .eq("basecamp_recording_id", v.recordingId)
+        .eq("kind", "message");
+      if (!updateError) written += 1;
+    }
   }
 
   // "needs_reply" means opposite things depending on who spoke last, so it is
@@ -174,7 +188,7 @@ export async function runThreadClassification(
   return {
     considered: candidates.length,
     classified: written,
-    fullMessagesFetched: latest.size,
+    fullMessagesFetched,
     waitingOnUs: needsReply.filter((v) => spokeLastById.get(v.recordingId) === false).length,
     waitingOnThem: needsReply.filter((v) => spokeLastById.get(v.recordingId) === true).length,
     escalated: verdicts.filter((v) => v.escalated).length,

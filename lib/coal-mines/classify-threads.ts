@@ -17,7 +17,7 @@ import { MODELS } from "@/lib/ai/models";
  */
 
 // Haiku since 2026-10-27 (was Opus 5): picking one of a few labels per thread
-// doesn't need the biggest model, and this runs every 30 minutes.
+// doesn't need the biggest model (it ran every 30 minutes then; once each morning since Dec 14, 2026).
 export const CLASSIFIER_MODEL = MODELS.threadClassifier;
 
 export type ReplyNeed = "needs_reply" | "fyi" | "closed" | "unclear";

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { PoobahActor } from "./types";
 import { PoobahError } from "./validate";
+import { loadWatchViewer, type WatchViewer } from "./viewer";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -24,6 +25,27 @@ export async function asAdmin(
   if (profile?.role !== "admin") return NextResponse.json({ ok: false, error: "Admins only." }, { status: 403 });
   try {
     const result = await work(createAdminClient(), { kind: "person", email: user.email });
+    return NextResponse.json({ ok: true, result }, { status: successStatus });
+  } catch (error) {
+    if (error instanceof PoobahError) return NextResponse.json({ ok: false, error: error.message }, { status: error.status });
+    return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Something went wrong." }, { status: 500 });
+  }
+}
+
+/**
+ * Run a Client Watch API request for anyone signed in, as that person. The
+ * work gets the viewer and must check the client with assertMayUseClient
+ * before it reads or writes a notebook (lib/poobah/viewer.ts).
+ */
+export async function asWatchUser(
+  work: (admin: Admin, actor: PoobahActor, viewer: WatchViewer) => Promise<unknown>,
+  successStatus = 200,
+): Promise<NextResponse> {
+  const supabase = await createClient();
+  try {
+    const viewer = await loadWatchViewer(supabase);
+    if (!viewer) return NextResponse.json({ ok: false, error: "Sign in first." }, { status: 401 });
+    const result = await work(createAdminClient(), { kind: "person", email: viewer.email }, viewer);
     return NextResponse.json({ ok: true, result }, { status: successStatus });
   } catch (error) {
     if (error instanceof PoobahError) return NextResponse.json({ ok: false, error: error.message }, { status: error.status });

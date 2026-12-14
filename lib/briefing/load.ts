@@ -511,6 +511,7 @@ export async function loadBriefableClients(
   const { data } = await admin
     .from("clients")
     .select("id, account_name, seo, ppc, smm, blog, orm, awaiting_website_launch")
+    .is("hidden_at", null)
     .order("account_name", { ascending: true });
   return ((data ?? []) as ClientRow[])
     .filter((client) => {

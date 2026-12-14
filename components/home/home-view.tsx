@@ -6,6 +6,8 @@ import { ReportStateBadge } from "@/components/reporting/report-state-badge";
 import { waitTone, WAIT_THRESHOLDS } from "@/lib/basecamp/response-report";
 import { predatesReportTracking, REPORT_TRACKING_BEGAN, type HomeSummary, type HomeView as View } from "@/lib/home/home-summary";
 import { monthLabel, STATE_LABELS, type MonthKey } from "@/lib/reporting/monthly";
+import SheetIssuesBox from "@/components/home/sheet-issues-box";
+import type { SheetIssuesBox as SheetIssues, SheetLinks } from "@/lib/clients/sheet-issues";
 
 const TZ = "America/New_York";
 
@@ -48,6 +50,8 @@ export default function HomeView({
   month,
   reportLoad,
   monthlyLoad,
+  sheetIssues,
+  sheetLinks,
 }: {
   summary: HomeSummary;
   view: View;
@@ -58,6 +62,9 @@ export default function HomeView({
   month: MonthKey;
   reportLoad: { rosterApplied: boolean; lastSyncedAt: string | null; loadError: string | null };
   monthlyLoad: { error: string | null; warnings: string[]; statesTracked: boolean };
+  /** Only for the sheet keepers; null hides the box. */
+  sheetIssues: SheetIssues | null;
+  sheetLinks: SheetLinks;
 }) {
   const label = monthLabel(month);
   const mine = view === "mine";
@@ -102,6 +109,8 @@ export default function HomeView({
         </p>
       )}
 
+      {sheetIssues && <SheetIssuesBox box={sheetIssues} sheetLinks={sheetLinks} />}
+
       {/* Waiting on us */}
       <section className="space-y-3">
         <h2 className="bip-section-label">Waiting on us</h2>
@@ -112,7 +121,7 @@ export default function HomeView({
             {!reportLoad.rosterApplied && (
               <Problem>
                 The Master Sheet roster couldn&apos;t be read, so these numbers cover every Basecamp project, not just
-                clients with a Package. The Response Report says why.
+                clients with a Package. Client Watch says why.
               </Problem>
             )}
             <StatTiles>
@@ -182,9 +191,9 @@ export default function HomeView({
               </div>
             )}
             <p className="text-xs text-bip-muted">
-              From Basecamp only. Dismissed messages are left out. <Link href="/response-report" className="underline">Response Report</Link>{" "}
+              From Basecamp only. Dismissed messages are left out. <Link href="/client-watch" className="underline">Client Watch</Link>{" "}
               has every client, and{" "}
-              <Link href="/response-report?status=not_heard" className="underline">
+              <Link href="/client-watch?status=not_heard" className="underline">
                 Haven&apos;t heard from us
               </Link>{" "}
               lists those {summary.notHeard}.
