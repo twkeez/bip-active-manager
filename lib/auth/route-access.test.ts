@@ -29,6 +29,7 @@ const GUARD_CALLS = [
   /\brequireAdminRole\(/,
   /\brequireAuditAdmin\(/,
   /\basAdmin\(/,
+  /\basWatchUser\(/,
   /\bisAdmin\(/,
   /\bisAuthorizedCronRequest\(/,
 ];

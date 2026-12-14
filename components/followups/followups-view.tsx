@@ -40,7 +40,7 @@ export default function FollowupsView({
   loadError,
   tabs,
 }: {
-  /** The Response Report's tab bar, when shown as its Follow-ups tab. */
+  /** Client Watch's tab bar, when shown as its Follow-ups tab. */
   tabs?: ReactNode;
   open: FollowupRow[];
   done: FollowupRow[];
@@ -200,10 +200,10 @@ export default function FollowupsView({
             )}
             {" · "}
             <Link
-              href="/response-report"
+              href="/client-watch"
               className="text-bip-accent hover:underline"
             >
-              Response Report
+              Client Watch
             </Link>
           </p>
           {error && <p className="text-sm text-red-400">{error}</p>}
@@ -228,7 +228,7 @@ export default function FollowupsView({
                 Your notes · {openNotes.length} open
               </h2>
               <p className="text-xs text-bip-muted">
-                Sent from the Response Report. Each closes when the person you
+                Sent from Client Watch. Each closes when the person you
                 asked replies in that Basecamp thread, or when marked done.
                 Overdue after {FOLLOWUP_OVERDUE_HOURS / 24} days.
               </p>

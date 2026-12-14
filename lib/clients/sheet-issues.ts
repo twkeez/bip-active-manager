@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { LoadedSheetRoster } from "@/lib/basecamp/sheet-roster";
+import type { LoadedSheetRoster, SheetRoster } from "@/lib/basecamp/sheet-roster";
 import { normalizeClientName } from "@/lib/clients/normalize-name";
 import { previewStrategistSync, type StrategistIssues } from "@/lib/clients/sheet-strategists";
 import { SHEET_FIELD_LABELS, type SheetField, type TrackingIssues } from "@/lib/clients/tracking-sheet";
@@ -24,8 +24,14 @@ export const SHEET_ISSUES_SQL = "supabase/migrations/20261211210000_sheet_issues
 /**
  * "build" is the Client Services Tracking sheet (websites in build). The app
  * doesn't read it; its issues are logged by hand and closed by a person.
+ * "wiring" is Project Wiring: a Master Sheet client with no Basecamp project
+ * linked, or a Basecamp project more than one client record points at. Moved
+ * here from the Response Report on Dec 14, 2026 (Tom: "Plan both", then
+ * "Build it all").
  */
-export type SheetName = "tracking" | "master" | "build";
+export type SheetName = "tracking" | "master" | "build" | "wiring";
+
+export const WIRING_ISSUES_SQL = "supabase/migrations/20261214140000_sheet_issues_wiring.sql";
 
 export type FoundIssue = { key: string; sheet: SheetName; text: string };
 
@@ -94,6 +100,39 @@ export function masterIssueList(issues: StrategistIssues): FoundIssue[] {
       text: `"${practice}" has a Package but doesn't match one client in the app.`,
     });
   }
+  for (const practice of issues.noStrategist) {
+    out.push({
+      key: `master:no-strategist:${norm(practice)}`,
+      sheet: "master",
+      text: `"${practice}" has no strategist in the Strategist column (blank or a placeholder such as NEED), so only admins see it.`,
+    });
+  }
+  return out;
+}
+
+/** Basecamp links to fix on Project Wiring. Same cases the Response Report used to list. */
+export function wiringIssueList(roster: Pick<SheetRoster, "entries" | "sharedProjects">): FoundIssue[] {
+  const out: FoundIssue[] = [];
+  for (const entry of roster.entries) {
+    if (entry.state !== "no_project" || entry.clientId == null) continue;
+    const named = entry.clientName && entry.clientName !== entry.practiceName ? ` (client "${entry.clientName}")` : "";
+    out.push({
+      key: `wiring:no-project:${entry.clientId}`,
+      sheet: "wiring",
+      text: `"${entry.practiceName}"${named} has no Basecamp project linked, so Client Watch can't show who is waiting on whom.`,
+    });
+  }
+  for (const project of roster.sharedProjects) {
+    if (project.kind !== "problem") continue;
+    const who = project.claimants
+      .map((c) => `${c.clientName} (#${c.clientId}${c.practiceName ? "" : ", not a Master Sheet client"})`)
+      .join(" and ");
+    out.push({
+      key: `wiring:shared-project:${project.projectId}`,
+      sheet: "wiring",
+      text: `Basecamp project ${project.projectId} has more than one client record pointing at it: ${who}. Usually one is a duplicate record to unlink.`,
+    });
+  }
   return out;
 }
 
@@ -114,7 +153,7 @@ export type IssueChanges = {
  */
 export function planIssueChanges(
   stored: StoredIssue[],
-  found: { tracking: FoundIssue[] | null; master: FoundIssue[] | null },
+  found: { tracking: FoundIssue[] | null; master: FoundIssue[] | null; wiring?: FoundIssue[] | null },
 ): IssueChanges {
   const openByKey = new Map<string, StoredIssue>();
   const dismissed = new Set<string>();
@@ -125,7 +164,7 @@ export function planIssueChanges(
 
   const changes: IssueChanges = { open: [], seen: [], gone: [] };
   const current = new Set<string>();
-  for (const issue of [...(found.tracking ?? []), ...(found.master ?? [])]) {
+  for (const issue of [...(found.tracking ?? []), ...(found.master ?? []), ...(found.wiring ?? [])]) {
     if (current.has(issue.key)) continue;
     current.add(issue.key);
     const open = openByKey.get(issue.key);
@@ -136,7 +175,7 @@ export function planIssueChanges(
     if (current.has(row.issue_key)) continue;
     // Only a sheet that was read this time can say an issue is gone. The
     // build sheet isn't read, so its issues stay until a person closes them.
-    if (row.sheet === "build" || found[row.sheet] === null) continue;
+    if (row.sheet === "build" || (found[row.sheet] ?? null) === null) continue;
     changes.gone.push(row.id);
   }
   return changes;
@@ -154,8 +193,8 @@ export type IssueSyncResult = { opened: number; closed: number; problems: string
 
 /**
  * Works the issues out from the stored copies of both sheets (no Google read)
- * and updates the list. Run after each read: the morning job, the Refresh
- * button and "Read it now".
+ * and the Basecamp links on client records, and updates the list. Run after
+ * each read: the morning job, the Refresh button and "Read it now".
  */
 export async function recordSheetIssues(admin: SupabaseClient, roster: LoadedSheetRoster): Promise<IssueSyncResult> {
   const problems: string[] = [];
@@ -171,7 +210,9 @@ export async function recordSheetIssues(admin: SupabaseClient, roster: LoadedShe
   } catch (error) {
     problems.push(`Tracking sheet issues weren't updated: ${error instanceof Error ? error.message : "unknown error"}`);
   }
-  if (master === null && tracking === null) return { opened: 0, closed: 0, problems };
+  // Read straight from the roster, so it is only missing when the roster is.
+  const wiring: FoundIssue[] | null = roster.error ? null : wiringIssueList(roster);
+  if (master === null && tracking === null && wiring === null) return { opened: 0, closed: 0, problems };
 
   const stored = await fetchAllRows<StoredIssue>(
     (from, to) =>
@@ -186,14 +227,29 @@ export async function recordSheetIssues(admin: SupabaseClient, roster: LoadedShe
     throw isMissingTable(error) ? setupError() : error;
   });
 
-  const changes = planIssueChanges(stored, { tracking, master });
+  const changes = planIssueChanges(stored, { tracking, master, wiring });
   const now = new Date().toISOString();
 
-  if (changes.open.length > 0) {
-    const { error } = await admin
-      .from("sheet_issues")
-      .insert(changes.open.map((i) => ({ issue_key: i.key, sheet: i.sheet, text: i.text, first_seen_at: now, last_seen_at: now })));
+  // Until the wiring database step runs, the table refuses "wiring" rows; the
+  // rest still go in, and the run says what's missing.
+  const toOpen = changes.open.filter((i) => i.sheet !== "wiring");
+  const wiringToOpen = changes.open.filter((i) => i.sheet === "wiring");
+  const row = (i: FoundIssue) => ({ issue_key: i.key, sheet: i.sheet, text: i.text, first_seen_at: now, last_seen_at: now });
+  if (toOpen.length > 0) {
+    const { error } = await admin.from("sheet_issues").insert(toOpen.map(row));
     if (error) throw isMissingTable(error) ? setupError() : new Error(`New sheet issues weren't saved: ${error.message}`);
+  }
+  let openedWiring = wiringToOpen.length;
+  if (wiringToOpen.length > 0) {
+    const { error } = await admin.from("sheet_issues").insert(wiringToOpen.map(row));
+    if (error) {
+      openedWiring = 0;
+      problems.push(
+        error.code === "23514" || /sheet_issues_sheet_check/.test(error.message)
+          ? `Project Wiring issues weren't saved: the database step ${WIRING_ISSUES_SQL} hasn't been run yet.`
+          : `Project Wiring issues weren't saved: ${error.message}`,
+      );
+    }
   }
   if (changes.seen.length > 0) {
     const { error } = await admin.from("sheet_issues").update({ last_seen_at: now }).in("id", changes.seen.map((s) => s.id));
@@ -211,7 +267,7 @@ export async function recordSheetIssues(admin: SupabaseClient, roster: LoadedShe
       .in("id", changes.gone);
     if (error) problems.push(`Sheet issues that are gone weren't closed: ${error.message}`);
   }
-  return { opened: changes.open.length, closed: changes.gone.length, problems };
+  return { opened: toOpen.length + openedWiring, closed: changes.gone.length, problems };
 }
 
 /** recordSheetIssues for a job: never throws, says what went wrong instead. */
@@ -344,6 +400,7 @@ export type SheetLinks = Record<SheetName, string>;
 
 export function sheetLinks(): SheetLinks {
   return {
+    wiring: "/basecamp-projects",
     master: `https://docs.google.com/spreadsheets/d/${getMasterSheetId()}/edit`,
     tracking: `https://docs.google.com/spreadsheets/d/${getTrackingSheetId()}/edit`,
     build: BUILD_SHEET_URL,

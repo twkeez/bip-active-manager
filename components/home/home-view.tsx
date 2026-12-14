@@ -121,7 +121,7 @@ export default function HomeView({
             {!reportLoad.rosterApplied && (
               <Problem>
                 The Master Sheet roster couldn&apos;t be read, so these numbers cover every Basecamp project, not just
-                clients with a Package. The Response Report says why.
+                clients with a Package. Client Watch says why.
               </Problem>
             )}
             <StatTiles>
@@ -191,9 +191,9 @@ export default function HomeView({
               </div>
             )}
             <p className="text-xs text-bip-muted">
-              From Basecamp only. Dismissed messages are left out. <Link href="/response-report" className="underline">Response Report</Link>{" "}
+              From Basecamp only. Dismissed messages are left out. <Link href="/client-watch" className="underline">Client Watch</Link>{" "}
               has every client, and{" "}
-              <Link href="/response-report?status=not_heard" className="underline">
+              <Link href="/client-watch?status=not_heard" className="underline">
                 Haven&apos;t heard from us
               </Link>{" "}
               lists those {summary.notHeard}.

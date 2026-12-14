@@ -6,7 +6,7 @@ import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABEL, type AccountStatus } from "@/li
 
 /**
  * Active / cancelling / former, on the client page. Cancelling and former
- * clients come off the Response Report and are listed there under Excluded.
+ * clients come off Client Watch and are listed there under Excluded.
  */
 export default function AccountStatusSelect({ clientId, status }: { clientId: number; status: AccountStatus }) {
   const router = useRouter();
@@ -18,7 +18,7 @@ export default function AccountStatusSelect({ clientId, status }: { clientId: nu
     if (
       next !== "active" &&
       !window.confirm(
-        `Mark this client as ${ACCOUNT_STATUS_LABEL[next].toLowerCase()}? It comes off the Response Report and is listed there under Excluded.`,
+        `Mark this client as ${ACCOUNT_STATUS_LABEL[next].toLowerCase()}? It comes off Client Watch and is listed there under Excluded.`,
       )
     ) {
       return;
@@ -51,7 +51,7 @@ export default function AccountStatusSelect({ clientId, status }: { clientId: nu
         disabled={saving}
         onChange={(event) => void change(event.target.value as AccountStatus)}
         className="rounded border border-black/15 bg-white px-1 py-0.5 text-[11.5px] font-normal text-black disabled:opacity-50"
-        title="Cancelling and former clients come off the Response Report"
+        title="Cancelling and former clients come off Client Watch"
       >
         {ACCOUNT_STATUSES.map((option) => (
           <option key={option} value={option}>

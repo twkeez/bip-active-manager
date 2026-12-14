@@ -4,10 +4,14 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Crown } from "lucide-react";
+import BasecampWaiting from "@/components/poobah/basecamp-waiting";
 import { BipStatusBadge, onboardingAccent } from "@/components/poobah/bip-status";
 import { ToolPage } from "@/components/ui/tool-page";
 import { actorLabel, calendarDate, whenEastern } from "@/lib/poobah/format";
-import { LOG_SOURCES, POOBAH_NAME, type PoobahDetail, type PoobahItem } from "@/lib/poobah/types";
+import type { StatusFreshness } from "@/lib/poobah/freshness";
+import { CLIENT_WATCH_NAME } from "@/lib/poobah/notes";
+import { LOG_SOURCES, type PoobahDetail, type PoobahItem } from "@/lib/poobah/types";
+import type { ClientWaiting } from "@/lib/poobah/waiting";
 
 const input = "w-full rounded-md border border-bip-border bg-transparent px-3 py-2 text-sm text-bip-text";
 const primary = "rounded-md bg-bip-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50";
@@ -49,7 +53,18 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
   );
 }
 
-export default function PoobahDetailView({ detail, today }: { detail: PoobahDetail; today: string }) {
+export default function PoobahDetailView({
+  detail,
+  today,
+  waiting = null,
+  freshness = { state: "none" },
+}: {
+  detail: PoobahDetail;
+  today: string;
+  /** The client's Basecamp waiting info. Null for a notebook not linked to a client. */
+  waiting?: ClientWaiting | null;
+  freshness?: StatusFreshness;
+}) {
   const { watch, client, statuses, items, log, changes } = detail;
   const base = `/api/poobah-client-watch/${watch.id}`;
   const { busy, error, save } = useSave();
@@ -135,7 +150,7 @@ export default function PoobahDetailView({ detail, today }: { detail: PoobahDeta
       description={
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Link href="/client-watch" className="inline-flex items-center gap-1 text-bip-muted hover:text-bip-text">
-            <ArrowLeft className="h-3.5 w-3.5" /> {POOBAH_NAME}
+            <ArrowLeft className="h-3.5 w-3.5" /> {CLIENT_WATCH_NAME}
           </Link>
           {client ? (
             <Link href={`/dashboard/clients/${client.id}`} className="text-bip-accent hover:underline">
@@ -144,7 +159,7 @@ export default function PoobahDetailView({ detail, today }: { detail: PoobahDeta
           ) : (
             <span className="text-bip-muted">Not linked to a BIP Control client</span>
           )}
-          <span className="text-bip-muted">Watched since {whenEastern(watch.created_at)} ({actorLabel(watch.created_by_kind, watch.created_by_email)})</span>
+          <span className="text-bip-muted">Notes since {whenEastern(watch.created_at)} ({actorLabel(watch.created_by_kind, watch.created_by_email)})</span>
         </span>
       }
     >
@@ -162,6 +177,8 @@ export default function PoobahDetailView({ detail, today }: { detail: PoobahDeta
           <BipStatusBadge status={null} />
         )}
       </div>
+
+      {waiting && <BasecampWaiting waiting={waiting} />}
 
       <Section
         title="Current status"
@@ -194,6 +211,11 @@ export default function PoobahDetailView({ detail, today }: { detail: PoobahDeta
           </div>
         ) : current ? (
           <>
+            {freshness.state === "out_of_date" && (
+              <p className="rounded-md bg-amber-500/10 px-3 py-1.5 text-xs text-amber-100">
+                Out of date: {freshness.reason} Press Update to bring it current.
+              </p>
+            )}
             <p className="whitespace-pre-wrap text-sm text-bip-text">{current.status}</p>
             <p className="text-xs text-bip-muted">
               Set {whenEastern(current.set_at)} by {actorLabel(current.set_by_kind, current.set_by_email)}

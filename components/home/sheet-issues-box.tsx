@@ -13,11 +13,16 @@ function fmtDay(value: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: TZ });
 }
 
-const SHEET_LABEL = { tracking: "Tracking sheet", master: "Master Sheet", build: "Client Services Tracking sheet" } as const;
+const SHEET_LABEL = {
+  tracking: "Tracking sheet",
+  master: "Master Sheet",
+  build: "Client Services Tracking sheet",
+  wiring: "Project Wiring",
+} as const;
 
 /**
- * Sheet issues: what needs fixing on the Master Sheet, the tracking sheet or
- * the Client Services Tracking sheet. Shown to admins and the sheet keepers,
+ * Sheet issues: what needs fixing on the Master Sheet, the tracking sheet,
+ * the Client Services Tracking sheet or Project Wiring. Shown to admins and the sheet keepers,
  * and only when something is open.
  */
 export default function SheetIssuesBox({
@@ -68,16 +73,22 @@ export default function SheetIssuesBox({
               <li key={`i${issue.id}`} className="flex flex-wrap items-start justify-between gap-2 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-bip-muted">
-                    <a href={sheetLinks[issue.sheet]} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
-                      {SHEET_LABEL[issue.sheet]}
-                    </a>{" "}
+                    {issue.sheet === "wiring" ? (
+                      <Link href={sheetLinks.wiring} className="underline-offset-2 hover:underline">
+                        {SHEET_LABEL.wiring}
+                      </Link>
+                    ) : (
+                      <a href={sheetLinks[issue.sheet]} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
+                        {SHEET_LABEL[issue.sheet]}
+                      </a>
+                    )}{" "}
                     · since {fmtDay(issue.firstSeenAt)}
                   </p>
                   <p>{issue.text}</p>
                 </div>
                 <div className="flex gap-1">
                   <button type="button" className={button} disabled={busy !== null} onClick={() => void close("issue", issue.id, "fixed")}>
-                    Fixed on the sheet
+                    {issue.sheet === "wiring" ? "Fixed" : "Fixed on the sheet"}
                   </button>
                   <button type="button" className={button} disabled={busy !== null} onClick={() => void close("issue", issue.id, "dismissed")}>
                     Not a problem

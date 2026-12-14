@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Crown } from "lucide-react";
@@ -8,16 +8,24 @@ import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { ToolPage } from "@/components/ui/tool-page";
 import { calendarDate, whenEastern } from "@/lib/poobah/format";
 import { BipStatusBadge, BipStatusLegend, matchesBipFilter, onboardingAccent, type BipFilter } from "@/components/poobah/bip-status";
-import { EMAIL_COVERAGE_NOTE, POOBAH_NAME, type PoobahSummary } from "@/lib/poobah/types";
+import { CLIENT_WATCH_NAME } from "@/lib/poobah/notes";
+import { EMAIL_COVERAGE_NOTE, type PoobahSummary } from "@/lib/poobah/types";
 
 type ClientOption = { id: number; name: string };
 
-/** The watch list: every watched client, most recently updated first, and a way to add one. */
+/**
+ * Client Watch's "Other notebooks" tab, for admins: notebooks for clients that
+ * are not on the Master Sheet with a Package, or not linked to a client at all
+ * (a prospect), most recently updated first, and a way to start one. Master
+ * Sheet clients are on the Clients tab, one row each.
+ */
 export default function PoobahListView({
   watches,
   clients,
   loadError,
+  tabs,
 }: {
+  tabs?: ReactNode;
   watches: PoobahSummary[];
   clients: ClientOption[];
   loadError: string | null;
@@ -64,10 +72,10 @@ export default function PoobahListView({
 
   return (
     <ToolPage
-      title={POOBAH_NAME}
+      title={CLIENT_WATCH_NAME}
       icon={Crown}
       maxWidth="5xl"
-      description="Clients you are keeping a close eye on: a current status, open items, a running log and account basics for each. Claude can read and update this too. Every change records who made it and when, and nothing is ever deleted. (Separate from the daily Client watch routine.)"
+      description="Other notebooks: clients that aren't on the Master Sheet with a Package, and people who aren't clients yet. Each has a current status, open items, a running log and account basics. Claude can read and update these too. Every change records who made it and when, and nothing is ever deleted."
       actions={
         !adding && (
           <button
@@ -79,6 +87,7 @@ export default function PoobahListView({
         )
       }
     >
+      {tabs}
       {adding && (
         <div className="space-y-3 rounded-xl border border-bip-border bg-bip-card p-4">
           <label className="block text-sm text-bip-text">
@@ -140,7 +149,7 @@ export default function PoobahListView({
       {loadError ? (
         <ErrorState message={loadError} />
       ) : watches.length === 0 ? (
-        <EmptyState icon={Crown} title="Nobody on the watch list yet" hint="Use “Watch a client” to add the first one." />
+        <EmptyState icon={Crown} title="No other notebooks" hint="Master Sheet clients are on the Clients tab. Use “Watch a client” for anyone else." />
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -162,8 +171,8 @@ export default function PoobahListView({
           </div>
           <p className="text-xs text-bip-muted">
             {filter === "all"
-              ? `${watches.length} watched ${watches.length === 1 ? "client" : "clients"}, all shown`
-              : `${shown.length} of ${watches.length} watched clients shown (${filter === "onboarding" ? "onboarding" : "active"} only)`}{" "}
+              ? `${watches.length} ${watches.length === 1 ? "notebook" : "notebooks"}, all shown`
+              : `${shown.length} of ${watches.length} notebooks shown (${filter === "onboarding" ? "onboarding" : "active"} only)`}{" "}
             · most recently updated first
           </p>
           {shown.length === 0 ? (

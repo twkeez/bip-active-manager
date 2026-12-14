@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { masterIssueList, planIssueChanges, trackingIssueList, type FoundIssue } from "@/lib/clients/sheet-issues";
+import { masterIssueList, planIssueChanges, trackingIssueList, wiringIssueList, type FoundIssue } from "@/lib/clients/sheet-issues";
+import type { RosterEntry } from "@/lib/basecamp/sheet-roster";
 
 const combined = "Long Meadow Veterinary Clinic/Animal ER of Northwest Houston";
 
@@ -35,7 +36,7 @@ describe("trackingIssueList", () => {
 });
 
 describe("masterIssueList", () => {
-  it("lists names no one goes by, shared names and unmatched practices, and leaves NEED out", () => {
+  it("lists names no one goes by, shared names, unmatched practices and practices with no strategist", () => {
     const list = masterIssueList({
       unknownNames: [{ name: "Daniell", practices: ["Practice A"] }],
       sharedNames: [{ name: "Tom", people: ["Tom K", "Tom B"], practices: ["Practice B"] }],
@@ -46,12 +47,73 @@ describe("masterIssueList", () => {
       "master:unknown-name:daniell",
       "master:shared-name:tom",
       "master:unmatched:animal emergency and referral center of minnesota",
+      "master:no-strategist:remedy",
     ]);
+    expect(list[3].text).toBe(
+      '"Remedy" has no strategist in the Strategist column (blank or a placeholder such as NEED), so only admins see it.',
+    );
     expect(list.every((i) => i.sheet === "master")).toBe(true);
   });
 });
 
+describe("wiringIssueList", () => {
+  const entry = (over: Partial<RosterEntry>): RosterEntry => ({
+    practiceName: "P",
+    packageValue: "SEO",
+    strategist: "Tom",
+    state: "ready",
+    clientId: 1,
+    clientName: "P",
+    projectId: "100",
+    matchedBy: "name",
+    candidates: [],
+    sharesProjectWith: [],
+    ...over,
+  });
+
+  it("lists clients with no Basecamp project and projects with a duplicate record, and leaves fine sharing out", () => {
+    const list = wiringIssueList({
+      entries: [
+        entry({}),
+        entry({ practiceName: "Lakeview", clientId: 5, clientName: "Lakeview Vet", state: "no_project", projectId: null }),
+        entry({ practiceName: "Nobody", clientId: null, clientName: null, state: "unmatched" }),
+      ],
+      sharedProjects: [
+        {
+          projectId: "200",
+          kind: "problem",
+          claimants: [
+            { clientId: 7, clientName: "Oak", practiceName: "Oak" },
+            { clientId: 8, clientName: "Oak (old)", practiceName: null },
+          ],
+        },
+        {
+          projectId: "300",
+          kind: "shared",
+          claimants: [
+            { clientId: 9, clientName: "A", practiceName: "A" },
+            { clientId: 10, clientName: "B", practiceName: "B" },
+          ],
+        },
+      ],
+    });
+    expect(list.map((i) => i.key)).toEqual(["wiring:no-project:5", "wiring:shared-project:200"]);
+    expect(list.every((i) => i.sheet === "wiring")).toBe(true);
+    expect(list[0].text).toBe(
+      '"Lakeview" (client "Lakeview Vet") has no Basecamp project linked, so Client Watch can\'t show who is waiting on whom.',
+    );
+    expect(list[1].text).toContain("Oak (#7) and Oak (old) (#8, not a Master Sheet client)");
+  });
+});
+
 describe("planIssueChanges", () => {
+  it("leaves open wiring issues alone when wiring wasn't worked out, and closes them when it was", () => {
+    const stored = [{ id: 4, issue_key: "wiring:no-project:5", sheet: "wiring" as const, text: "w", status: "open" }];
+    expect(planIssueChanges(stored, { tracking: [], master: [] }).gone).toEqual([]);
+    expect(planIssueChanges(stored, { tracking: [], master: [], wiring: null }).gone).toEqual([]);
+    expect(planIssueChanges(stored, { tracking: [], master: [], wiring: [] }).gone).toEqual([4]);
+  });
+
   const issue = (key: string, sheet: "tracking" | "master" = "tracking", text = key): FoundIssue => ({ key, sheet, text });
 
   it("opens new issues, keeps open ones, and closes the ones the sheet no longer shows", () => {

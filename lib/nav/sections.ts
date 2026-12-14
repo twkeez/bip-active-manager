@@ -55,8 +55,8 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: House,
     items: [
       { label: "Home", href: "/home", icon: House },
-      { label: "Response Report", href: "/response-report", icon: MessageSquare },
-      { label: "Poobah Client Watch", href: "/client-watch", icon: Crown, adminOnly: true },
+      // Response Report and Poobah Client Watch, merged Dec 14, 2026 (Tom: "Build it all").
+      { label: "Client Watch", href: "/client-watch", icon: Crown },
     ],
   },
   {

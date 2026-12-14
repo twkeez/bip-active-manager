@@ -72,7 +72,7 @@ export async function runBriefingReminders(
     group: "Reminders sent",
     label: reminder.accountName,
     meta: `to ${reminder.to.map((t) => t.name).join(" & ")}`,
-    href: "/response-report?tab=followups",
+    href: "/client-watch?tab=followups",
   }));
   const label = run.slot === "first" ? "first-Monday" : "third-Monday";
   return {

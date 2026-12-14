@@ -26,8 +26,8 @@ export default function LowContactToggle({
     if (
       !window.confirm(
         next
-          ? "Mark this client low contact? The Response Report will wait 30 days (not 15) before flagging that the client hasn't heard from us, and the client lists as Paused."
-          : "Remove low contact? The Response Report goes back to flagging after 15 days without a post from us.",
+          ? "Mark this client low contact? Client Watch will wait 30 days (not 15) before flagging that the client hasn't heard from us, and the client lists as Paused."
+          : "Remove low contact? Client Watch goes back to flagging after 15 days without a post from us.",
       )
     ) {
       return;
@@ -60,7 +60,7 @@ export default function LowContactToggle({
         disabled={saving}
         style={{ color: accent }}
         className="text-[11.5px] font-semibold hover:underline disabled:opacity-50"
-        title="Low contact: a deliberately quiet account, given 30 days instead of 15 on the Response Report"
+        title="Low contact: a deliberately quiet account, given 30 days instead of 15 on Client Watch"
       >
         {saving ? "Saving…" : lowContact ? "Low contact: on (turn off)" : "Mark low contact"}
       </button>

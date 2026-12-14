@@ -1,7 +1,7 @@
 import type { ResponseReportRow } from "@/lib/basecamp/load-response-report";
 
-// Shared shaping for the response report so the page and the daily email
-// describe the same thing. Pure functions — the data comes from the view.
+// Shared shaping for the response report: who is waiting on whom, from the
+// stored Basecamp copy. Pure functions — the data comes from the view.
 
 export type ReportStatus = "awaiting_us" | "awaiting_client" | "no_contact";
 
