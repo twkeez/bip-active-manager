@@ -982,7 +982,6 @@ function buildGa4ChannelBlock(params: {
     toPeriodMetric("Conversions", gaNum(t.conversions), gaNum(prev?.conversions)),
     toPeriodMetric("Engaged Sessions", gaNum(t.engaged_sessions), gaNum(prev?.engaged_sessions)),
     toPeriodMetric("Bounce Rate", rate(t.bounce_rate), rate(prev?.bounce_rate), "%"),
-    toPeriodMetric("Conversion Rate", rate(t.session_key_event_rate), rate(prev?.session_key_event_rate), "%"),
     toPeriodMetric(
       "Avg Session Duration",
       gaNum(t.avg_session_duration_seconds) == null ? null : Math.round(t.avg_session_duration_seconds!),

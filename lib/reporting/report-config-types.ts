@@ -116,7 +116,6 @@ export const DEFAULT_REPORT_CONFIG: ReportConfig = {
             conversions: true,
             engaged_sessions: true,
             bounce_rate: true,
-            conversion_rate: true,
             avg_session_duration: false,
             views_per_session: false,
             events_per_session: false,
@@ -197,7 +196,6 @@ export const METRIC_LABELS: Record<string, Record<string, string>> = {
     conversions: "Conversions",
     engaged_sessions: "Engaged Sessions",
     bounce_rate: "Bounce Rate",
-    conversion_rate: "Conversion Rate",
     avg_session_duration: "Avg Session Duration",
     views_per_session: "Views per Session",
     events_per_session: "Events per Session",
@@ -216,10 +214,12 @@ export const METRIC_LABELS: Record<string, Record<string, string>> = {
  * toggles, so merging drops them. Impression share stays in the stored pull
  * for an internal strategist view (Tom, Dec 14: "These data points don't
  * belong on the client-facing report"). Average engagement time came off
- * too (Tom, Dec 14: "I don't think we even need to report engagement time").
+ * too (Tom, Dec 14: "I don't think we even need to report engagement time"),
+ * and so did the website conversion rate (Tom, Dec 14: "don't include the
+ * website conversion rate on the report"). The Google Ads conversion rate stays.
  */
 export const REMOVED_METRICS: Record<string, readonly string[]> = {
-  ga4: ["avg_engagement_time"],
+  ga4: ["avg_engagement_time", "conversion_rate"],
   google_ads: [
     "search_impression_share",
     "search_top_impression_share",

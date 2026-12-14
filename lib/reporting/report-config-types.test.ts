@@ -61,3 +61,24 @@ describe("average engagement time is off the client report", () => {
     expect(merged.sessions).toBe(true);
   });
 });
+
+describe("website conversion rate is off the client report", () => {
+  it("has no GA4 toggle or label, and a saved one is dropped", () => {
+    const kpis = (c: ReportConfig) => {
+      const k = c.sections.find((s) => s.key === "kpis");
+      if (!k || k.key !== "kpis") throw new Error("no kpis section");
+      return k;
+    };
+    const ga4Of = (c: ReportConfig) => kpis(c).subsections.find((s) => s.key === "ga4")!.metrics;
+    expect(ga4Of(DEFAULT_REPORT_CONFIG)).not.toHaveProperty("conversion_rate");
+    expect(METRIC_LABELS.ga4).not.toHaveProperty("conversion_rate");
+    const saved = structuredClone(DEFAULT_REPORT_CONFIG) as ReportConfig;
+    ga4Of(saved).conversion_rate = true;
+    expect(ga4Of(mergeReportConfig(saved))).not.toHaveProperty("conversion_rate");
+  });
+
+  it("keeps the Google Ads conversion rate toggle and label", () => {
+    expect(adsMetrics(DEFAULT_REPORT_CONFIG)).toHaveProperty("conversion_rate");
+    expect(METRIC_LABELS.google_ads).toHaveProperty("conversion_rate");
+  });
+});
