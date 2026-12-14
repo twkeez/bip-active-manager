@@ -64,6 +64,12 @@ function fmtMetricValue(m: ReportPeriodMetric): string {
   return `${m.valuePrefix ?? ""}${fmtNum(m.current)}${m.valueSuffix ?? ""}`;
 }
 
+// As the screen's metric cards show it: up to two decimals (CTR 0.72%).
+function fmtScreenValue(m: ReportPeriodMetric): string {
+  if (m.current == null) return "—";
+  return `${m.valuePrefix ?? ""}${m.current.toLocaleString(undefined, { maximumFractionDigits: 2 })}${m.valueSuffix ?? ""}`;
+}
+
 // "No earlier data yet" when the period before was never captured, so a missing
 // comparison doesn't read as no change.
 function fmtChange(m: ReportPeriodMetric): string {
@@ -243,10 +249,16 @@ export function renderReportWord(
   // wasn't in the PDF (removed Dec 14 2026, reports step 2).
   const execBody = paragraph(approved?.summary ?? "");
 
-  const kpiBody = table(
-    ["Metric", "Value"],
-    report.kpis.map((k) => [k.label, k.value]),
-  );
+  // The same Organic Search numbers the screen and PDF show under Performance
+  // overview. It used to list every internal dashboard card (SEO issue counts,
+  // sitemap counts, Meta Ads, average engagement time, "Not synced" Ads cards
+  // for clients without Ads), which the client report doesn't show (Dec 14 2026).
+  const gscOverview = report.gscSiteTotals
+    ? report.channels.searchConsole.metrics.filter((m) => m.current != null && !Number.isNaN(m.current))
+    : [];
+  const kpiBody = gscOverview.length
+    ? table(["Metric", "This period", "Change"], gscOverview.map((m) => [m.label, fmtScreenValue(m), fmtChange(m)]))
+    : "";
 
   const ga4 = report.channels.ga4;
   const ads = report.channels.ads;
@@ -329,7 +341,7 @@ export function renderReportWord(
       </table>
 
       ${block("Executive summary", execBody)}
-      ${sectionOn(config, "kpis") ? block("Performance overview", kpiBody) : ""}
+      ${sectionOn(config, "kpis") && kpiBody ? block("Performance overview", kpiBody) : ""}
       ${block("Website traffic (GA4)", ga4Html(ga4, config, client.state))}
       ${sectionOn(config, "gsc_top_pages") ? block("Search traffic", topPagesTable(report.gscTopPages, report.gscSiteTotals)) : ""}
       ${sectionOn(config, "blog") ? block("Blog performance", topPagesTable(report.gscTopBlogPages.slice(0, 10), report.gscBlogTotals, blogPostTitle)) : ""}
