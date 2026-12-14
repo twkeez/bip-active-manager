@@ -35,7 +35,7 @@ function isRefused(error: unknown): boolean {
  * the nightly sync read it fine. Now a refusal there falls through to the
  * agency's access, which is what the Connections tab's picker lists.
  */
-async function runGa4WithFallback(
+export async function runGa4WithFallback(
   admin: SupabaseClient,
   propertyId: string,
   window: { startDate: string; endDate: string; prevStartDate: string; prevEndDate: string },

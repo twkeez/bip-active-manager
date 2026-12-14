@@ -311,7 +311,8 @@ export async function runGa4Sync(
     dateRanges: [{ startDate, endDate }],
     dimensions: [{ name: "date" }],
     metrics: [{ name: "sessions" }],
-    limit: 60,
+    // One row per day: 400 covers a quarter (92 days). 60 would cut a quarter short.
+    limit: 400,
     orderBys: [{ dimension: { dimensionName: "date" }, desc: false }],
   }, "sessions trend", failures);
   const sessionsTrend: Ga4TrendPoint[] | null = trendReport === null ? null : (trendReport.rows ?? []).map((row) => {
