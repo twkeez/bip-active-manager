@@ -6,6 +6,11 @@ import type { ServiceTierTable } from "@/lib/services/tier-content";
 
 const MAGENTA = "#ce2084";
 
+function contactLine(perMonth: number | undefined) {
+  if (typeof perMonth !== "number" || perMonth <= 0) return "Contact: not set";
+  return `Contact: ${perMonth} a month`;
+}
+
 export default function ServiceTiersView({ tables }: { tables: ServiceTierTable[] }) {
   const [activeKey, setActiveKey] = useState(tables[0]?.key ?? "");
   const table = tables.find((t) => t.key === activeKey) ?? tables[0];
@@ -56,11 +61,21 @@ export default function ServiceTiersView({ tables }: { tables: ServiceTierTable[
                   {tier.price && (
                     <div className="mt-0.5 text-sm font-semibold text-bip-text">{tier.price}</div>
                   )}
+                  <div className="mt-1 text-xs font-medium text-bip-muted">
+                    {contactLine(tier.contactsPerMonth)}
+                  </div>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
+            {table.rows.length === 0 && (
+              <tr>
+                <td colSpan={table.tiers.length + 1} className="p-3 text-sm text-bip-muted">
+                  No scope written for these tiers yet.
+                </td>
+              </tr>
+            )}
             {table.rows.map((row) => (
               <tr key={row.label} className="align-top">
                 <th className="border-b border-bip-border p-3 text-left">

@@ -10,9 +10,8 @@ import type { ServiceTierTable } from "@/lib/services/tier-content";
  * and pretending otherwise would be worse than saying so:
  *
  *  - `blog` isn't tiered at all — the client field holds a post count (0/1/2/5/10).
- *  - `orm` is genuinely tiered in client data (Foundation, Premium) but no scope
- *    table has been written yet. Add one keyed "orm" and it lights up here with
- *    no further changes.
+ *  - `orm` is tiered in client data (Foundation, Premium). Its "orm" table on
+ *    Services & Tiers exists (Dec 14 2026) but has no scope rows written yet.
  */
 const TABLE_KEY_BY_SERVICE: Record<ClientServiceKey, string | null> = {
   seo: "seo",
@@ -56,7 +55,7 @@ function tierSlug(value: string) {
   return norm(value).toLowerCase().replace(/[\s-]+/g, "_");
 }
 
-function findTierKey(table: ServiceTierTable, value: string): string | null {
+export function findTierKey(table: ServiceTierTable, value: string): string | null {
   const wanted = tierSlug(value);
   const match = table.tiers.find(
     (tier) => tierSlug(tier.key) === wanted || tierSlug(tier.label) === wanted,

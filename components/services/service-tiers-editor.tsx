@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Loader2, Plus, Save, Trash2, X } from "lucide-react";
 import type { ServiceTierTable } from "@/lib/services/tier-content";
 
-const TIER_LABELS = ["Foundation", "Premium", "Premium Plus"];
 const FIELD =
   "w-full rounded border border-bip-border bg-bip-card/85 px-2 py-1.5 text-sm text-bip-text focus:border-bip-accent focus:outline-none";
 
@@ -59,7 +58,8 @@ export default function ServiceTiersEditor({ initial, onSaved, onCancel }: Props
     <div className="space-y-5">
       <p className="text-xs text-bip-muted">
         Edit any wording below. In a tier cell, put <strong className="text-bip-text">one bullet per line</strong>. Add or remove
-        comparison rows as needed. (Which services and tiers exist stays fixed.)
+        comparison rows as needed. Contacts a month is how often a client on that tier should hear from us; a
+        client on several services gets the most frequent. (Which services and tiers exist stays fixed.)
       </p>
 
       {tables.map((table, ti) => (
@@ -73,6 +73,29 @@ export default function ServiceTiersEditor({ initial, onSaved, onCancel }: Props
               onChange={(e) => update((d) => { d[ti].summary = e.target.value; })}
             />
           </label>
+
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {table.tiers.map((tier, ci) => (
+              <label key={tier.key} className="text-[11px] text-bip-muted">
+                {tier.label}: contacts a month
+                <input
+                  type="number"
+                  min={0}
+                  max={31}
+                  step={1}
+                  className={`${FIELD} mt-1`}
+                  value={tier.contactsPerMonth ?? ""}
+                  placeholder="Not set"
+                  onChange={(e) =>
+                    update((d) => {
+                      const n = Number.parseInt(e.target.value, 10);
+                      d[ti].tiers[ci].contactsPerMonth = Number.isFinite(n) && n > 0 ? Math.min(n, 31) : undefined;
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </div>
 
           <div className="mt-3 space-y-3">
             {table.rows.map((row, ri) => (
@@ -99,12 +122,12 @@ export default function ServiceTiersEditor({ initial, onSaved, onCancel }: Props
                   </button>
                 </div>
                 <div className="mt-2 grid gap-2 md:grid-cols-3">
-                  {TIER_LABELS.map((tl, ci) => (
-                    <label key={ci} className="text-[11px] text-bip-muted">
-                      {tl}
+                  {table.tiers.map((tier, ci) => (
+                    <label key={tier.key} className="text-[11px] text-bip-muted">
+                      {tier.label}
                       <textarea
                         className={`${FIELD} mt-1 min-h-24`}
-                        value={row.cells[ci].join("\n")}
+                        value={(row.cells[ci] ?? []).join("\n")}
                         placeholder="One bullet per line"
                         onChange={(e) => update((d) => { d[ti].rows[ri].cells[ci] = e.target.value.split("\n"); })}
                       />
@@ -117,7 +140,7 @@ export default function ServiceTiersEditor({ initial, onSaved, onCancel }: Props
 
           <button
             type="button"
-            onClick={() => update((d) => { d[ti].rows.push({ label: "New row", cells: [[], [], []] }); })}
+            onClick={() => update((d) => { d[ti].rows.push({ label: "New row", cells: d[ti].tiers.map(() => []) }); })}
             className="mt-3 inline-flex items-center gap-1 rounded-md border border-bip-border px-3 py-1.5 text-xs text-bip-text hover:bg-bip-fill"
           >
             <Plus className="h-3.5 w-3.5" /> Add row

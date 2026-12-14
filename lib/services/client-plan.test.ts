@@ -47,11 +47,19 @@ describe("buildClientPlan", () => {
     expect(entry.tierKey).toBeNull();
   });
 
-  it("keeps ORM visible by name even with no scope table published", () => {
+  it("matches ORM to the Reputation table, which has no scope written yet", () => {
     const [entry] = buildClientPlan(client({ orm: "Premium" }), SERVICE_TIER_TABLES);
     expect(entry.service).toBe("orm");
-    expect(entry.kind).toBe("unreferenced");
+    expect(entry.kind).toBe("tiered");
     expect(entry.tierLabel).toBe("Premium");
+    expect(entry.table?.key).toBe("orm");
+    expect(resolveScopeRows(entry.table!, entry.tierKey!)).toEqual([]);
+  });
+
+  it("keeps ORM visible by name when the saved tiers have no Reputation table", () => {
+    const tables = SERVICE_TIER_TABLES.filter((table) => table.key !== "orm");
+    const [entry] = buildClientPlan(client({ orm: "Premium" }), tables);
+    expect(entry.kind).toBe("unreferenced");
     expect(entry.table).toBeNull();
   });
 
