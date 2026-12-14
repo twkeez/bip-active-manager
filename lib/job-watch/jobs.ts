@@ -27,6 +27,16 @@ export const WATCHED_JOBS: WatchedJob[] = [
   { key: "seo-sync", name: "Search Console sync", schedule: "nightly", overdueAfterHours: 26 },
   { key: "ga4-sync", name: "Google Analytics sync", schedule: "nightly", overdueAfterHours: 26 },
   { key: "gbp-sync", name: "Business Profile sync", schedule: "nightly", overdueAfterHours: 26 },
+  // Daily at 09:40 UTC from go-live (Dec 2026): deletes synced copies
+  // nothing reads (lib/maintenance/prune.ts). watchedFrom is set to its first
+  // scheduled run so it isn't "overdue" before it has had a chance to run.
+  {
+    key: "prune",
+    name: "Database cleanup",
+    schedule: "every morning, after the syncs",
+    overdueAfterHours: 26,
+    watchedFrom: "2026-12-15T09:40:00Z",
+  },
   {
     key: "review-alerts",
     name: "Review Pulse alerts",
