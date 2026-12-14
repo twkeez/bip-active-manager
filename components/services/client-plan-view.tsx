@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check, FileText, Layers } from "lucide-react";
 import { resolveScopeRows, type ClientPlanEntry } from "@/lib/services/client-plan";
+import type { ContactCadence } from "@/lib/services/contact-cadence";
 
 const MAGENTA = "#ce2084";
 
@@ -13,10 +14,12 @@ export default function ClientPlanView({
   clientId,
   clientName,
   plan,
+  cadence,
 }: {
   clientId: number;
   clientName: string;
   plan: ClientPlanEntry[];
+  cadence: ContactCadence;
 }) {
   return (
     <div className="mx-auto w-full max-w-4xl p-6">
@@ -28,6 +31,18 @@ export default function ClientPlanView({
           <p className="text-sm text-bip-muted">
             The services this client is on, and what each tier includes.
           </p>
+          {(cadence.perMonth !== null || cadence.unset.length > 0) && (
+            <p className="mt-1 text-sm text-bip-text">
+              {cadence.perMonth !== null
+                ? `Contact: ${cadence.perMonth} a month (from ${cadence.from.join(", ")}).`
+                : "Contact: not set."}
+              {cadence.unset.length > 0 && (
+                <span className="text-bip-muted">
+                  {" "}No contact setting for {cadence.unset.join(", ")}.
+                </span>
+              )}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -93,7 +108,11 @@ function PlanCard({ entry }: { entry: ClientPlanEntry }) {
         </span>
       </header>
 
-      {entry.kind === "tiered" ? (
+      {entry.kind === "tiered" && scopeRows.length === 0 ? (
+        <p className="px-5 py-4 text-sm text-bip-muted">
+          No scope written for {entry.label} {entry.tierLabel} on Services &amp; Tiers yet.
+        </p>
+      ) : entry.kind === "tiered" ? (
         <dl className="divide-y divide-bip-border">
           {scopeRows.map((row) => (
             <div key={row.label} className="grid gap-2 px-5 py-3 sm:grid-cols-[10rem_1fr]">

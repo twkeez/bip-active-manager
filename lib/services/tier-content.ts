@@ -6,7 +6,18 @@
 //
 // Prices are intentionally omitted for now — pricing is still being finalized.
 
-export type TierColumn = { key: string; label: string; price?: string };
+export type TierColumn = {
+  key: string;
+  label: string;
+  price?: string;
+  /**
+   * How many times a month a client on this tier should hear from us (Tom,
+   * Dec 14 2026: "Foundation gets 1 communication a month. Only Blog gets 1 a
+   * month."; Premium and Premium Plus get 2). Edited on Services & Tiers. A
+   * client on several services gets the most frequent of their tiers.
+   */
+  contactsPerMonth?: number;
+};
 
 export type TierRow = {
   label: string;
@@ -25,9 +36,9 @@ export type ServiceTierTable = {
 };
 
 const FPP: TierColumn[] = [
-  { key: "foundation", label: "Foundation" },
-  { key: "premium", label: "Premium" },
-  { key: "premium_plus", label: "Premium Plus" },
+  { key: "foundation", label: "Foundation", contactsPerMonth: 1 },
+  { key: "premium", label: "Premium", contactsPerMonth: 2 },
+  { key: "premium_plus", label: "Premium Plus", contactsPerMonth: 2 },
 ];
 
 export const SERVICE_TIER_TABLES: ServiceTierTable[] = [
@@ -174,6 +185,25 @@ export const SERVICE_TIER_TABLES: ServiceTierTable[] = [
         ],
       },
     ],
+  },
+  {
+    key: "orm",
+    label: "Reputation (ORM)",
+    summary:
+      "Online reputation management. The scope for each tier hasn't been written here yet; add it with Edit.",
+    tiers: [
+      { key: "foundation", label: "Foundation", contactsPerMonth: 1 },
+      { key: "premium", label: "Premium", contactsPerMonth: 2 },
+    ],
+    rows: [],
+  },
+  {
+    key: "blog",
+    label: "Blog",
+    summary:
+      "Monthly blog posts. Clients are set by the number of posts a month rather than by tier, so Blog has one column.",
+    tiers: [{ key: "blog", label: "Blog", contactsPerMonth: 1 }],
+    rows: [],
   },
 ];
 

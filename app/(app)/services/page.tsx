@@ -7,6 +7,7 @@ import ServiceTiersManager from "@/components/services/service-tiers-manager";
 import { SERVICE_TIER_TABLES, type ServiceTierTable } from "@/lib/services/tier-content";
 import ClientPlanView from "@/components/services/client-plan-view";
 import { buildClientPlan } from "@/lib/services/client-plan";
+import { clientContactCadence } from "@/lib/services/contact-cadence";
 import type { ClientRow } from "@/lib/types/client";
 import type { ClientServiceKey } from "@/lib/clients/types";
 
@@ -49,6 +50,7 @@ export default async function ServicesPage({
           clientId={clientRow.id as number}
           clientName={clientRow.account_name as string}
           plan={buildClientPlan(clientRow as ClientPlanSource, tables)}
+          cadence={clientContactCadence(clientRow as ClientPlanSource, tables)}
         />
       );
     }
