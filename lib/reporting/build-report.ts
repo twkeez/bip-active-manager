@@ -979,12 +979,6 @@ function buildGa4ChannelBlock(params: {
     toPeriodMetric("Users", gaNum(t.users), gaNum(prev?.users)),
     toPeriodMetric("New Users", gaNum(t.new_users), gaNum(prev?.new_users)),
     toPeriodMetric("Engagement Rate", rate(t.engagement_rate), rate(prev?.engagement_rate), "%"),
-    toPeriodMetric(
-      "Avg Engagement Time",
-      gaNum(t.avg_engagement_time_seconds) == null ? null : Math.round(t.avg_engagement_time_seconds),
-      gaNum(prev?.avg_engagement_time_seconds) == null ? null : Math.round(prev!.avg_engagement_time_seconds),
-      "s",
-    ),
     toPeriodMetric("Conversions", gaNum(t.conversions), gaNum(prev?.conversions)),
     toPeriodMetric("Engaged Sessions", gaNum(t.engaged_sessions), gaNum(prev?.engaged_sessions)),
     toPeriodMetric("Bounce Rate", rate(t.bounce_rate), rate(prev?.bounce_rate), "%"),
@@ -1016,7 +1010,6 @@ function buildGa4ChannelBlock(params: {
       pagePath: row.page_path,
       sessions: gaNum(row.sessions) ?? 0,
       engagementRate: gaNum(row.engagement_rate) ?? 0,
-      avgEngagementTimeSeconds: gaNum(row.avg_engagement_time_seconds) ?? 0,
     })),
     // Pass-through breakdowns for the new toggleable report sections.
     conversionsByEvent: snapshot.conversions_by_event ?? [],

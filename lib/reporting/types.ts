@@ -155,7 +155,6 @@ export type ReportTopPageRow = {
   pagePath: string;
   sessions: number;
   engagementRate: number; // 0–1 fraction
-  avgEngagementTimeSeconds: number;
 };
 
 export type ReportMetaAdsCampaignRow = {

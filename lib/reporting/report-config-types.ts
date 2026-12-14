@@ -113,7 +113,6 @@ export const DEFAULT_REPORT_CONFIG: ReportConfig = {
             users: true,
             new_users: true,
             engagement_rate: true,
-            avg_engagement_time: true,
             conversions: true,
             engaged_sessions: true,
             bounce_rate: true,
@@ -195,7 +194,6 @@ export const METRIC_LABELS: Record<string, Record<string, string>> = {
     users: "Users",
     new_users: "New Users",
     engagement_rate: "Engagement Rate",
-    avg_engagement_time: "Avg Engagement Time",
     conversions: "Conversions",
     engaged_sessions: "Engaged Sessions",
     bounce_rate: "Bounce Rate",
@@ -217,9 +215,11 @@ export const METRIC_LABELS: Record<string, Record<string, string>> = {
  * Metrics taken off the client report. A saved config may still hold their
  * toggles, so merging drops them. Impression share stays in the stored pull
  * for an internal strategist view (Tom, Dec 14: "These data points don't
- * belong on the client-facing report").
+ * belong on the client-facing report"). Average engagement time came off
+ * too (Tom, Dec 14: "I don't think we even need to report engagement time").
  */
 export const REMOVED_METRICS: Record<string, readonly string[]> = {
+  ga4: ["avg_engagement_time"],
   google_ads: [
     "search_impression_share",
     "search_top_impression_share",

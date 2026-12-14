@@ -38,3 +38,26 @@ describe("impression share is off the client report", () => {
     expect(merged.ad_clicks).toBe(true);
   });
 });
+
+describe("average engagement time is off the client report", () => {
+  function ga4Metrics(config: ReportConfig): Record<string, boolean> {
+    const kpis = config.sections.find((s) => s.key === "kpis");
+    if (!kpis || kpis.key !== "kpis") throw new Error("no kpis section");
+    const ga4 = kpis.subsections.find((s) => s.key === "ga4");
+    if (!ga4) throw new Error("no ga4 subsection");
+    return ga4.metrics;
+  }
+
+  it("has no toggle or label by default", () => {
+    expect(ga4Metrics(DEFAULT_REPORT_CONFIG)).not.toHaveProperty("avg_engagement_time");
+    expect(METRIC_LABELS.ga4).not.toHaveProperty("avg_engagement_time");
+  });
+
+  it("drops it from a saved config that had it on", () => {
+    const saved = structuredClone(DEFAULT_REPORT_CONFIG) as ReportConfig;
+    ga4Metrics(saved).avg_engagement_time = true;
+    const merged = ga4Metrics(mergeReportConfig(saved));
+    expect(merged).not.toHaveProperty("avg_engagement_time");
+    expect(merged.sessions).toBe(true);
+  });
+});
