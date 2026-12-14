@@ -65,7 +65,7 @@ export default function SummaryPanel({
     setBusy("generate");
     setError(null);
     try {
-      const res = await fetch(`/api/reports/${clientId}/summary/generate`, { method: "POST" });
+      const res = await fetch(`/api/reports/${clientId}/summary/generate?month=${month}`, { method: "POST" });
       const body = (await res.json().catch(() => ({}))) as {
         summary?: string;
         recommendations?: ReportRecommendationItem[];
@@ -147,7 +147,7 @@ export default function SummaryPanel({
       </p>
       {aiDrafted && !approved && !empty && (
         <p className="text-[11px] text-gray-500">
-          Written by AI from the report&apos;s numbers (about the last 30 days of synced data). Check every figure and
+          Written by AI from the report&apos;s numbers for this report&apos;s period. Check every figure and
           edit it before you approve.
         </p>
       )}

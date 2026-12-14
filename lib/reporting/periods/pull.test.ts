@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_ATTEMPTS, eligibleSources, needsPull } from "./pull";
+import { ADS_DATA_VERSION, MAX_ATTEMPTS, eligibleSources, needsPull, needsUpgrade } from "./pull";
 
 const base = { id: 1, account_name: "Test Vet" };
 
@@ -19,10 +19,22 @@ describe("stored report pulls", () => {
 
   it("pulls what is missing, retries failures a few times, and leaves refusals to a person", () => {
     expect(needsPull(undefined)).toBe(true);
-    expect(needsPull({ status: "completed", attempts: 1 })).toBe(false);
-    expect(needsPull({ status: "blocked", attempts: 1 })).toBe(false);
-    expect(needsPull({ status: "failed", attempts: 1 })).toBe(true);
-    expect(needsPull({ status: "partial", attempts: MAX_ATTEMPTS - 1 })).toBe(true);
-    expect(needsPull({ status: "partial", attempts: MAX_ATTEMPTS })).toBe(false);
+    expect(needsPull({ status: "completed", attempts: 1, source: "ga4" })).toBe(false);
+    expect(needsPull({ status: "blocked", attempts: 1, source: "ga4" })).toBe(false);
+    expect(needsPull({ status: "failed", attempts: 1, source: "ga4" })).toBe(true);
+    expect(needsPull({ status: "partial", attempts: MAX_ATTEMPTS - 1, source: "search_console" })).toBe(true);
+    expect(needsPull({ status: "partial", attempts: MAX_ATTEMPTS, source: "search_console" })).toBe(false);
+  });
+
+  it("pulls a complete Google Ads pull once more when it predates the competitor numbers", () => {
+    // Stored by step 1 (no version): pulled again to add auction insights.
+    expect(needsUpgrade({ status: "completed", attempts: 1, source: "google_ads", version: null })).toBe(true);
+    expect(needsPull({ status: "completed", attempts: 1, source: "google_ads", version: null })).toBe(true);
+    // Already current, or not Ads, or not complete: no upgrade.
+    expect(needsPull({ status: "completed", attempts: 1, source: "google_ads", version: ADS_DATA_VERSION })).toBe(false);
+    expect(needsUpgrade({ status: "completed", attempts: 1, source: "ga4", version: null })).toBe(false);
+    expect(needsUpgrade({ status: "partial", attempts: 1, source: "google_ads", version: null })).toBe(false);
+    // An upgrade that keeps failing stops.
+    expect(needsUpgrade({ status: "completed", attempts: MAX_ATTEMPTS * 2, source: "google_ads", version: null })).toBe(false);
   });
 });

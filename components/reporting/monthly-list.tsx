@@ -1,5 +1,6 @@
 "use client";
 
+import { nextQuarterEndName } from "@/lib/reporting/periods/report-period";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { BarChart3 } from "lucide-react";
@@ -42,7 +43,7 @@ export default function MonthlyReportList({
   );
   const shown = list.rows.filter(
     (row) =>
-      (state === "all" || row.state === state) &&
+      (state === "all" || (row.due && row.state === state)) &&
       (strategist === "all" || (row.strategist ?? "No strategist") === strategist),
   );
   const label = monthLabel(list.month);
@@ -173,8 +174,13 @@ export default function MonthlyReportList({
                       <td className="px-4 py-2 text-bip-text">{row.strategist ?? <span className="text-bip-muted">None on the sheet</span>}</td>
                       <td className="px-4 py-2 text-bip-text">{row.packageValue}</td>
                       <td className="px-4 py-2">
-                        {list.statesTracked ? (
+                        {!row.due ? (
+                          <span className="text-xs text-bip-muted">
+                            Quarterly · next report in {nextQuarterEndName(list.month)}
+                          </span>
+                        ) : list.statesTracked ? (
                           <span className="flex flex-wrap items-center gap-2">
+                            {row.cadence === "quarter" && <span className="bip-badge bip-badge-info">Quarterly</span>}
                             <ReportStateBadge state={row.state} />
                             {row.stateChangedAt && (
                               <span className="text-xs text-bip-muted">

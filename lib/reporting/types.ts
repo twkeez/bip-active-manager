@@ -51,6 +51,13 @@ export type ClientReportModel = {
   client: ClientRow;
   generatedAt: string;
   reportingWindowLabel: string;
+  /** What the numbers are compared with: "October 2026", or "Q3 2026". */
+  comparisonLabel: string;
+  /**
+   * When sections that are not stored per period were last read: organic
+   * rankings (latest scan) and Google Business Profile. Null when never.
+   */
+  latestAsOf: { rankings: string | null; gbp: string | null };
   urgencyScore: number;
   executiveSummary: {
     overallDeltaPercent: number | null;

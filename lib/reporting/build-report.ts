@@ -126,7 +126,7 @@ export function buildWeeklyPerformanceRows(params: {
     ? params.keywordRows.reduce((sum, row) => sum + row.previous_clicks, 0)
     : null;
   const searchRow: WeeklyPerfRow = {
-    label: "Search Clicks (Top Tracked Keywords, 28 days)",
+    label: "Search Clicks (Top Tracked Keywords)",
     category: "channel",
     current: keywordCurrent,
     previous: keywordPrevious,
@@ -341,6 +341,11 @@ export function buildReportingKpis(params: {
   gbpReviews: GbpReviewRow[];
   lighthouseFetchedAt: string | null;
   crawlUpdatedAt: string | null;
+  /**
+   * The stored period the Google Ads, Search Console and Analytics numbers
+   * cover ("November 2026"). Their cards then say that period, not "30d".
+   */
+  periodLabel?: string;
 }): ReportingKpiCard[] {
   const adsTotals = params.adsSnapshot?.totals;
   const metaAdsTotals = params.metaAdsSnapshot?.totals;
@@ -708,7 +713,7 @@ export function buildReportingKpis(params: {
       updated_at: params.gbpSnapshot?.updated_at ?? null,
     },
   };
-  return REPORTING_METRIC_REGISTRY.map((item) => {
+  const cards = REPORTING_METRIC_REGISTRY.map((item) => {
     const metric = byId[item.id];
     return {
       id: item.id,
@@ -719,7 +724,25 @@ export function buildReportingKpis(params: {
       updated_at: metric?.updated_at ?? null,
     };
   });
+  const periodLabel = params.periodLabel;
+  if (!periodLabel) return cards;
+  return cards.map((card) => {
+    if (!STORED_PERIOD_SOURCES.has(card.source) || NIGHTLY_ONLY_CARDS.has(card.id)) return card;
+    const window = /\s*(in|over|for|from) (the )?(current|latest)( 30-day)?( synced| sync)?( Google Ads)? (snapshot|window|range)\.?$/;
+    return {
+      ...card,
+      label: card.label.replace(/\s*\(30d\)$/, ""),
+      definition: window.test(card.definition)
+        ? card.definition.replace(window, ` for ${periodLabel}.`)
+        : `${card.definition} Covers ${periodLabel}.`,
+    };
+  });
 }
+
+/** KPI sources whose numbers come from the stored period in a client report. */
+const STORED_PERIOD_SOURCES = new Set<string>(["ads", "ga4", "search_console"]);
+/** Cards of those sources that still read the nightly sync (alerts, not period numbers). */
+const NIGHTLY_ONLY_CARDS = new Set<string>(["gsc-critical"]);
 
 export function buildReportingFreshness(params: {
   adsUpdatedAt: string | null;
@@ -1204,9 +1227,12 @@ type KeywordMetricInput = {
   clicks: number;
   impressions: number;
   position: number;
-  /** Which 28-day period the row belongs to (see lib/reporting/keyword-periods.ts). */
+  /** Whether the row is the report's period or the one before it. */
   period: "current" | "previous";
 };
+
+/** What the keyword trend calls the two periods: "November 2026" and "October 2026". */
+type PeriodNames = { current: string; previous: string };
 
 /**
  * One row per tracked keyword: its current 28-day numbers against the 28 days
@@ -1217,7 +1243,9 @@ type KeywordMetricInput = {
 function buildKeywordRows(params: {
   managedKeywords: ManagedKeyword[];
   gscQueryMetrics: KeywordMetricInput[];
+  periodNames?: PeriodNames;
 }): ReportKeywordRow[] {
+  const names = params.periodNames ?? { current: "This period", previous: "Previous period" };
   const byKey = new Map<string, { current?: KeywordMetricInput; previous?: KeywordMetricInput }>();
   for (const row of params.gscQueryMetrics) {
     const key = row.query.trim().toLowerCase();
@@ -1237,10 +1265,10 @@ function buildKeywordRows(params: {
         currentPosition == null || previousPosition == null ? null : currentPosition - previousPosition;
       const trend: ReportKeywordTrendPoint[] = [
         ...(current
-          ? [{ snapshotLabel: "Last 28 days", clicks: current.clicks, impressions: current.impressions, position: currentPosition }]
+          ? [{ snapshotLabel: names.current, clicks: current.clicks, impressions: current.impressions, position: currentPosition }]
           : []),
         ...(previous
-          ? [{ snapshotLabel: "Previous 28 days", clicks: previous.clicks, impressions: previous.impressions, position: previousPosition }]
+          ? [{ snapshotLabel: names.previous, clicks: previous.clicks, impressions: previous.impressions, position: previousPosition }]
           : []),
       ];
       return {
@@ -1261,6 +1289,7 @@ function buildKeywordRows(params: {
 export function buildKeywordSection(params: {
   managedKeywords: ManagedKeyword[];
   gscQueryMetrics: KeywordMetricInput[];
+  periodNames?: PeriodNames;
 }): ReportKeywordSection {
   const rows = buildKeywordRows(params);
   const dropped = rows.filter((row) => row.droppedBy3Plus).length;
@@ -1278,6 +1307,10 @@ export function buildClientReportModel(params: {
   client: ClientRow;
   generatedAt: string;
   reportingWindowLabel: string;
+  /** What the numbers are compared with: "October 2026". */
+  comparisonLabel?: string;
+  /** When the sections that are not stored per period were last read. */
+  latestAsOf?: { rankings: string | null; gbp: string | null };
   urgencyScore: number;
   kpis: ReportingKpiCard[];
   alerts: ReportingAlertItem[];
@@ -1394,6 +1427,9 @@ export function buildClientReportModel(params: {
   const keywords = buildKeywordSection({
     managedKeywords: params.managedKeywords ?? [],
     gscQueryMetrics: params.gscQueryMetrics ?? [],
+    periodNames: params.comparisonLabel
+      ? { current: params.reportingWindowLabel, previous: params.comparisonLabel }
+      : undefined,
   });
   // Split top pages into non-blog (Search Traffic) and blog (Blog Performance),
   // each a proper top-10 from the full metrics, so blog pages don't crowd out
@@ -1479,6 +1515,8 @@ export function buildClientReportModel(params: {
     client: params.client,
     generatedAt: params.generatedAt,
     reportingWindowLabel: params.reportingWindowLabel,
+    comparisonLabel: params.comparisonLabel ?? "the period before",
+    latestAsOf: params.latestAsOf ?? { rankings: null, gbp: null },
     urgencyScore: params.urgencyScore,
     executiveSummary: {
       overallDeltaPercent,

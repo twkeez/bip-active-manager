@@ -16,10 +16,10 @@ export default async function ReportPrintPage({
   searchParams,
 }: {
   params: Promise<{ clientId: string }>;
-  searchParams: Promise<{ range?: string; month?: string }>;
+  searchParams: Promise<{ month?: string }>;
 }) {
   const { clientId } = await params;
-  const { range, month: requestedMonth } = await searchParams;
+  const { month: requestedMonth } = await searchParams;
   const id = Number(clientId);
   if (!Number.isInteger(id) || id <= 0) notFound();
 
@@ -30,7 +30,7 @@ export default async function ReportPrintPage({
   if (!user) redirect("/login");
 
   const { result: loaded, truncated } = await withIntegrityScope(() =>
-    loadReportForClient(supabase, user.id, id, range),
+    loadReportForClient(supabase, user.id, id, requestedMonth),
   );
   if (!loaded) notFound();
   // Never print numbers built on a read the database cut short.

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ReportStateBadge } from "@/components/reporting/report-state-badge";
+import { CADENCE_LABELS, REPORT_CADENCES, type ReportCadence } from "@/lib/reporting/periods/report-period";
 import {
   monthLabel,
   SENT_VIA,
@@ -19,6 +20,19 @@ export type MonthStatus = {
   updatedAt: string | null;
 };
 
+/** Where the report's Google numbers come from (lib/reporting/periods/stored-report.ts). */
+export type ReportNumbers = {
+  cadence: ReportCadence;
+  /** "November 2026" or "Q4 2026 (October to December)". */
+  title: string;
+  ready: boolean;
+  /** What is stored and when it was pulled. */
+  line: string;
+  /** What is missing; each one stops the PDF and Word exports. */
+  problems: string[];
+  notes: string[];
+};
+
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
 
@@ -33,6 +47,7 @@ export default function MonthStatusBar({
   status,
   tracked,
   problem,
+  numbers,
 }: {
   clientId: number;
   month: MonthKey;
@@ -41,6 +56,7 @@ export default function MonthStatusBar({
   tracked: boolean;
   /** Why the state couldn't be read, if it couldn't. */
   problem: string | null;
+  numbers: ReportNumbers;
 }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -48,6 +64,30 @@ export default function MonthStatusBar({
   const [choosingVia, setChoosingVia] = useState(false);
   const [via, setVia] = useState<SentVia[]>([]);
   const label = monthLabel(month);
+  const [savingCadence, setSavingCadence] = useState(false);
+
+  async function setCadence(next: ReportCadence) {
+    if (next === numbers.cadence) return;
+    setSavingCadence(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/reports/${clientId}/cadence`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cadence: next }),
+      });
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        setError(body.error ?? `Could not save (${response.status}).`);
+        return;
+      }
+      router.refresh();
+    } catch (caught) {
+      setError(`Could not save: ${(caught as Error).message}`);
+    } finally {
+      setSavingCadence(false);
+    }
+  }
 
   async function move(next: StoredReportState, sentVia: SentVia[] = []) {
     setSaving(true);
@@ -81,6 +121,21 @@ export default function MonthStatusBar({
     <div className="shrink-0 space-y-2 border-b border-bip-border bg-bip-card px-4 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-medium text-bip-text">{label} report</span>
+        <label className="flex items-center gap-1.5 text-xs text-bip-muted">
+          Reported
+          <select
+            className="rounded-md border border-bip-border bg-bip-card px-2 py-1 text-xs text-bip-text"
+            value={numbers.cadence}
+            disabled={savingCadence}
+            onChange={(event) => setCadence(event.target.value as ReportCadence)}
+          >
+            {REPORT_CADENCES.map((option) => (
+              <option key={option} value={option}>
+                {CADENCE_LABELS[option]}
+              </option>
+            ))}
+          </select>
+        </label>
         {problem ? (
           <span className="text-bip-danger">{problem}</span>
         ) : !tracked ? (
@@ -152,10 +207,36 @@ export default function MonthStatusBar({
           {error}
         </p>
       )}
-      <p className="text-xs text-bip-muted">
-        Numbers come from each source&apos;s latest finished sync, so they may not line up exactly with {label}. The Sync
-        tab shows when each was read. Sending the Client Snapshot email marks the report sent on its own.
-      </p>
+      <div
+        className={`rounded-md border px-3 py-2 text-xs ${
+          numbers.ready && numbers.problems.length === 0
+            ? "border-bip-border text-bip-muted"
+            : "bip-badge-warning border-transparent"
+        }`}
+      >
+        <p>
+          <span className="font-medium">Numbers: {numbers.title}.</span> {numbers.line}
+        </p>
+        {numbers.problems.length > 0 && (
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {numbers.problems.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+            <li>The PDF and Word downloads stay off until every source is stored.</li>
+          </ul>
+        )}
+        {numbers.notes.length > 0 && (
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {numbers.notes.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-1">
+          Social, rankings and reviews show their latest reading, dated on the report. Sending the Client Snapshot
+          email marks the report sent on its own.
+        </p>
+      </div>
     </div>
   );
 }

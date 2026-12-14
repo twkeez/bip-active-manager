@@ -28,7 +28,12 @@ const C_ADS      = "#059669";
 const C_META_ADS = "#1877F2"; // Meta blue
 const C_SOCIAL   = "#7B35B0";
 
+/** "Dec 12, 2026": when a section that isn't stored per period was last read. */
+const asOfDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+
 // ── GA4 breakdown helpers (inline-styled for html2canvas/PDF safety) ──────────
+
 function Ga4TableSection({
   title, subtitle, headers, rows, note,
 }: {
@@ -84,7 +89,7 @@ function Ga4TrendChart({ points }: { points: Array<{ date: string; sessions: num
   const area = `${line} L ${xy[xy.length - 1][0].toFixed(1)} ${h - pad} L ${xy[0][0].toFixed(1)} ${h - pad} Z`;
   return (
     <section style={{ breakInside: "avoid" }} className="mb-7">
-      <SectionLabel title="Website Sessions — 30-day trend" color={C_SEARCH} />
+      <SectionLabel title="Website Sessions — day by day" color={C_SEARCH} />
       <div className="rounded-2xl p-4" style={{ border: "1px solid #e5e7eb" }}>
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" style={{ display: "block" }}>
           <path d={area} fill={`${C_SEARCH}14`} stroke="none" />
@@ -420,7 +425,7 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
           {!printMode && (
             <div className="no-print mt-6 flex flex-col items-end gap-1.5">
               <a
-                href={`/reports-print/${report.client.id}?range=${report.reportingWindowLabel.includes("7") ? "last7" : "last30"}${month ? `&month=${month}` : ""}`}
+                href={`/reports-print/${report.client.id}${month ? `?month=${month}` : ""}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-lg px-4 py-2 text-sm font-medium transition"
@@ -429,7 +434,7 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
                 Download report (PDF)
               </a>
               <a
-                href={`/api/reports/${report.client.id}/word?range=${report.reportingWindowLabel.includes("7") ? "last7" : "last30"}${month ? `&month=${month}` : ""}`}
+                href={`/api/reports/${report.client.id}/word${month ? `?month=${month}` : ""}`}
                 className="text-xs underline"
                 style={{ color: "rgba(255,255,255,0.7)" }}
               >
@@ -484,7 +489,7 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
         <section>
           <h2 className="text-base font-bold text-gray-900 mb-1">Performance Overview</h2>
           <p className="text-xs text-gray-400 mb-6">
-            Key metrics for the {report.reportingWindowLabel.toLowerCase()} · changes vs the period before
+            Key metrics for {report.reportingWindowLabel} · changes vs {report.comparisonLabel}
           </p>
 
           {/* Organic Search */}
@@ -920,7 +925,10 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
       {sectionVisible("keywords") && report.organicRanks.length > 0 && (
         <section style={{ breakInside: "avoid" }}>
           <h2 className="text-base font-bold text-gray-900 mb-1">Organic Search Rankings</h2>
-          <p className="text-xs text-gray-400 mb-4">Live Google organic (blue-link) position at the practice location</p>
+          <p className="text-xs text-gray-400 mb-4">
+            Google organic (blue-link) position at the practice location
+            {report.latestAsOf.rankings ? `, as of the latest check on ${asOfDate(report.latestAsOf.rankings)}` : ""}
+          </p>
           <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid #e5e7eb" }}>
             <table className="w-full border-collapse text-sm">
               <thead>
@@ -966,7 +974,7 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
       {sectionVisible("social") && hasSocialData && (
         <section>
           <h2 className="text-base font-bold text-gray-900 mb-1">Social Media</h2>
-          <p className="text-xs text-gray-400 mb-4">Last 30 days, by platform</p>
+          <p className="text-xs text-gray-400 mb-4">The 30 days up to {generatedDate}, by platform</p>
 
           {/* Per-platform stat blocks */}
           {socialByPlatform.map((p) => (
@@ -1074,7 +1082,10 @@ export default function ReportPreview({ report, config, draft, month, nextSteps 
         return (
           <section>
             <h2 className="text-base font-bold text-gray-900 mb-1">Google Business Profile</h2>
-            <p className="text-xs text-gray-400 mb-4">Reviews &amp; local listing metrics</p>
+            <p className="text-xs text-gray-400 mb-4">
+              Reviews &amp; local listing metrics
+              {report.latestAsOf.gbp ? `, as of ${asOfDate(report.latestAsOf.gbp)}` : ""}
+            </p>
 
             <div className="grid gap-3 sm:grid-cols-3 mb-5" style={{ breakInside: "avoid" }}>
               {[
