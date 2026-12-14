@@ -15,7 +15,8 @@ import { isLowContact, isServiceActive, norm } from "@/lib/clients/service-activ
  * - the client's services need it (Services & Tiers: SEO is "GSC, GA4 & GTM
  *   connected"; PPC is Google Ads; the Business Profile refresh runs for
  *   reputation clients only, lib/gbp/reputation-only.ts; low-contact accounts
- *   have no Basecamp project, lib/clients/service-active.ts), and
+ *   have no Basecamp project, lib/clients/service-active.ts, and website-only
+ *   clients don't need one), and
  * - the stored value is one the nightly pull can use: the same tests the
  *   syncs apply (a 10-digit Ads ID, a numeric GA4 property). "N", "0", "-",
  *   blanks and notes such as "Needs added" count as missing.
@@ -130,9 +131,10 @@ export function clientConnections(
     {
       key: "basecamp",
       label: "Basecamp",
-      needed: !lowContact,
+      // Website-only clients don't need a Basecamp project (Tom, Dec 14, 2026).
+      needed: !lowContact && !websiteOnly,
       connected: !isMissingValue(client.basecamp_project_id),
-      notNeededReason: lowContact ? "Low-contact account" : null,
+      notNeededReason: lowContact ? "Low-contact account" : websiteOnly ? "Website-only client" : null,
     },
   ];
   return connections;

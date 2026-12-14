@@ -72,11 +72,14 @@ describe("clientConnections", () => {
     expect(byKey({ ...base, basecamp_project_id: "0" }).basecamp).toMatchObject({ needed: true, connected: false });
   });
 
-  it("a website-only client needs only the website and Basecamp", () => {
+  it("a website-only client needs only the website", () => {
     const needed = clientConnections({ ...base, is_website_only: true, ppc: "Premium", orm: "Premium" })
       .filter((c) => c.needed)
       .map((c) => c.key);
-    expect(needed).toEqual(["website", "basecamp"]);
+    expect(needed).toEqual(["website"]);
+    expect(
+      clientConnections({ ...base, is_website_only: true, basecamp_project_id: "" }).find((c) => c.key === "basecamp"),
+    ).toMatchObject({ needed: false, notNeededReason: "Website-only client" });
   });
 
   it("counts only what is needed", () => {
