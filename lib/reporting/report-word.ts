@@ -193,6 +193,19 @@ function topPagesTable(
 }
 
 function socialHtml(report: ClientReportModel): string {
+  if (report.socialPeriod) {
+    // The report period, with no reach (Dec 14 2026): matches the preview.
+    return report.socialPeriod.platforms
+      .map((p) => {
+        const rows: Array<[string, string]> = [["Engagements", p.engagement.toLocaleString()]];
+        if (p.impressions != null) rows.push(["Impressions", p.impressions.toLocaleString()]);
+        if (p.linkClicks > 0) rows.push(["Link clicks", p.linkClicks.toLocaleString()]);
+        rows.push(["New followers", p.newFollowers != null ? p.newFollowers.toLocaleString() : "Not available"]);
+        const title = p.platform === "facebook" ? "Facebook" : "Instagram";
+        return `<h3 style="color:${INDIGO_DEEP};font-size:13px;margin:12px 0 4px;">${title}</h3>` + table(["Metric", "Value"], rows);
+      })
+      .join("");
+  }
   const platforms = buildSocialByPlatform(report.socialDailyRows, report.socialPeriodReach);
   if (platforms.length === 0) return "";
   return platforms

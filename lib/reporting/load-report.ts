@@ -29,6 +29,14 @@ import {
 import { loadPlaybookChecklist } from "@/lib/reporting/playbook-checklist";
 import { DEFAULT_REPORT_CONFIG, mergeReportConfig, type ReportConfig } from "@/lib/reporting/report-config-types";
 import type { ClientReportModel } from "@/lib/reporting/types";
+import {
+  buildSocialForPeriod,
+  pacificDate,
+  shiftDate,
+  storedSocialDatesForPeriod,
+  type SocialPeriodSummary,
+} from "@/lib/reporting/social-metrics";
+import type { SocialDailySnapshot, SocialPostSnapshot } from "@/lib/types/client";
 import type { ManagedKeyword } from "@/lib/reporting/types";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -41,6 +49,9 @@ type Workspace = NonNullable<Awaited<ReturnType<typeof loadClientWorkspaceData>>
  * but more an internal report for the strategist."
  */
 const CLIENT_HIDDEN_KPIS = new Set([
+  // No social reach for a month: Facebook gives none, Instagram's is a
+  // rolling 30 days (Dec 14 2026).
+  "social-reach",
   "ads-search-impression-share",
   "ads-rank-lost-is",
   "ads-budget-lost-is",
@@ -240,6 +251,62 @@ export async function loadReportForClient(
   }
   problems.push(...stored.problems);
 
+  // Social for the report's own period (Tom, Dec 14 2026: "Change it"), read
+  // in full from the stored days, not the newest 500 the workspace loads.
+  // Meta stores each day under the next day's date (social-metrics.ts).
+  let socialPeriod: SocialPeriodSummary | null = null;
+  let socialPeriodPosts: SocialPostSnapshot[] = [];
+  if (workspace.socialConnections.length > 0) {
+    const dates = storedSocialDatesForPeriod(period);
+    try {
+      const rows = await fetchAllRows<SocialDailySnapshot>(
+        (from, to) =>
+          supabase
+            .from("client_social_daily_snapshots")
+            .select("*")
+            .eq("client_id", clientId)
+            .gte("snapshot_date", dates.baseline)
+            .lte("snapshot_date", dates.last)
+            .order("snapshot_date", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to),
+        "Social for the report period",
+      );
+      socialPeriod = buildSocialForPeriod(rows, period);
+      for (const p of socialPeriod.platforms) {
+        if (p.daysStored < p.daysInPeriod) {
+          problems.push(
+            `${p.platform === "facebook" ? "Facebook" : "Instagram"} has ${p.daysStored} of ${p.daysInPeriod} days stored for ${stored.title}, so its social numbers are short.`,
+          );
+        }
+      }
+    } catch (error) {
+      problems.push(error instanceof Error ? error.message : "Social for the report period could not be read");
+    }
+    try {
+      const posts = await fetchAllRows<SocialPostSnapshot>(
+        (from, to) =>
+          supabase
+            .from("client_social_post_snapshots")
+            .select("*")
+            .eq("client_id", clientId)
+            .gte("published_at", `${shiftDate(period.start, -1)}T00:00:00Z`)
+            .lt("published_at", `${shiftDate(period.end, 2)}T00:00:00Z`)
+            .order("published_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(from, to),
+        "Social posts for the report period",
+      );
+      socialPeriodPosts = posts.filter((p) => {
+        if (!p.published_at) return false;
+        const day = pacificDate(p.published_at);
+        return day >= period.start && day <= period.end;
+      });
+    } catch (error) {
+      problems.push(error instanceof Error ? error.message : "Social posts for the report period could not be read");
+    }
+  }
+
   const queryRows: KeywordPeriodRow[] = stored.gscQueryRows;
   const previousAvailable = stored.gscPreviousAvailable;
   const keywordRows: KeywordHealthRow[] = managedKeywords
@@ -286,10 +353,10 @@ export async function loadReportForClient(
     gscSnapshotUpdatedAt: workspace.gscSnapshot?.updated_at ?? gscSignals[0]?.created_at ?? null,
     socialDailyRows,
     socialPeriodReach,
-    // Posts published in the last 30 days, counted by the database. This was
-    // the number of posts loaded (all time, capped at 500) under a "(30d)"
-    // label (found 2026-09-28).
-    socialPostCount: socialPostCount30d ?? 0,
+    socialPeriod,
+    // The report period's posts. (Before Dec 14 2026: posts in the last 30
+    // days, and before Sep 28 the number of posts loaded, capped at 500.)
+    socialPostCount: socialPeriod ? socialPeriodPosts.length : (socialPostCount30d ?? 0),
     socialConnected: workspace.socialConnections.length > 0,
     crawlIssueCount: crawlIssues.length,
     technicalFindingCount: technicalFindings.length,
@@ -321,8 +388,9 @@ export async function loadReportForClient(
     keywordRows,
     socialDailyRows,
     socialPeriodReach,
+    socialPeriod,
     organicRanks,
-    socialPostSnapshots: workspace.socialPostSnapshots,
+    socialPostSnapshots: socialPeriod ? socialPeriodPosts : workspace.socialPostSnapshots,
     adsSnapshot,
     metaAdsSnapshot,
     ga4Snapshot,

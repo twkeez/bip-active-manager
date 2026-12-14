@@ -1,3 +1,4 @@
+import type { SocialPeriodSummary } from "@/lib/reporting/social-metrics";
 import type {
   AdsSnapshot,
   ClientRow,
@@ -72,6 +73,8 @@ export type ClientReportModel = {
   keywordRows: KeywordHealthRow[];
   socialDailyRows: SocialDailySnapshot[];
   socialPeriodReach: Array<{ platform: string; reach: number }>;
+  /** The report period's social numbers, per platform; null outside the client report. */
+  socialPeriod: SocialPeriodSummary | null;
   organicRanks: Array<{ keyword: string; position: number | null; delta: number | null; url: string | null; topDomain: string | null }>;
   topSocialPosts: SocialPostSnapshot[];
   adsSnapshot: AdsSnapshot | null;

@@ -1,6 +1,10 @@
 import { formatDateRange, websiteLabel } from "@/lib/reporting/format";
 import { blogPostTitle, mergePagesByAddress, sumSearchRows, type SearchTotals } from "@/lib/reporting/search-totals";
-import { buildSocialByPlatform } from "@/lib/reporting/social-metrics";
+import {
+  buildSocialByPlatform,
+  socialPeriodTotals,
+  type SocialPeriodSummary,
+} from "@/lib/reporting/social-metrics";
 import type {
   AdsSnapshot,
   MetaAdsSnapshot,
@@ -331,6 +335,12 @@ export function buildReportingKpis(params: {
   gscSnapshotUpdatedAt: string | null;
   socialDailyRows: SocialDailySnapshot[];
   socialPeriodReach?: Array<{ platform: string; reach: number }>;
+  /**
+   * The client report's social numbers for its own period (month or
+   * quarter). When given, the social cards show that period, not the last
+   * 30 days, and socialPostCount must count that period's posts.
+   */
+  socialPeriod?: SocialPeriodSummary | null;
   socialPostCount: number;
   socialConnected: boolean;
   crawlIssueCount: number;
@@ -383,6 +393,7 @@ export function buildReportingKpis(params: {
     0,
   );
   const socialImpressions = socialWindow.reduce((sum, row) => sum + (row.impressions ?? 0), 0);
+  const periodSocial = params.socialPeriod ? socialPeriodTotals(params.socialPeriod) : null;
   const seoOpenCount = params.crawlIssueCount + params.technicalFindingCount;
   const seoCriticalCount = params.technicalCriticalCount ?? 0;
   const gscCritical = params.gscSignals.filter((signal) => signal.severity === "critical").length;
@@ -725,8 +736,11 @@ export function buildReportingKpis(params: {
     };
   });
   const periodLabel = params.periodLabel;
-  if (!periodLabel) return cards;
-  return cards.map((card) => {
+  const withSocial = periodSocial && params.socialConnected
+    ? cards.map((card) => socialPeriodCard(card, periodSocial, params.socialPostCount, periodLabel ?? "the report period"))
+    : cards;
+  if (!periodLabel) return withSocial;
+  return withSocial.map((card) => {
     if (!STORED_PERIOD_SOURCES.has(card.source) || NIGHTLY_ONLY_CARDS.has(card.id)) return card;
     const window = /\s*(in|over|for|from) (the )?(current|latest)( 30-day)?( synced| sync)?( Google Ads)? (snapshot|window|range)\.?$/;
     return {
@@ -737,6 +751,44 @@ export function buildReportingKpis(params: {
         : `${card.definition} Covers ${periodLabel}.`,
     };
   });
+}
+
+/**
+ * A social card with the report period's number (Dec 14 2026). Reach has no
+ * period number (Facebook gives none; Instagram's is a rolling 30 days), so
+ * its card is left as is and the client report hides it.
+ */
+function socialPeriodCard(
+  card: ReportingKpiCard,
+  totals: ReturnType<typeof socialPeriodTotals>,
+  postCount: number,
+  periodLabel: string,
+): ReportingKpiCard {
+  const fmt = (n: number | null) => (n == null ? "Not available" : n.toLocaleString());
+  const set = (label: string, value: string, definition: string): ReportingKpiCard => ({
+    ...card,
+    label,
+    value,
+    definition: `${definition} for ${periodLabel}.`,
+  });
+  switch (card.id) {
+    case "social-engagement":
+      return set("Social engagement", fmt(totals.engagement), "Facebook and Instagram engagement added up");
+    case "social-link-clicks-30d":
+      return set("Social Link Clicks", fmt(totals.linkClicks), "Link clicks from social insights added up");
+    case "social-follows-30d":
+      return set(
+        "Social Follows",
+        fmt(totals.newFollowers),
+        "Followers gained (Facebook: follower total at the end minus at the start; Instagram: daily new followers added up)",
+      );
+    case "social-impressions-30d":
+      return set("Social Impressions", fmt(totals.impressions), "Social impressions added up");
+    case "social-posts-tracked":
+      return set("Social Posts", String(postCount), "Social posts published");
+    default:
+      return card;
+  }
 }
 
 /** KPI sources whose numbers come from the stored period in a client report. */
@@ -1283,6 +1335,8 @@ export function buildClientReportModel(params: {
   keywordRows: KeywordHealthRow[];
   socialDailyRows: SocialDailySnapshot[];
   socialPeriodReach?: Array<{ platform: string; reach: number }>;
+  /** The report period's social numbers (see load-report). */
+  socialPeriod?: SocialPeriodSummary | null;
   organicRanks?: Array<{ keyword: string; position: number | null; delta: number | null; url: string | null; topDomain: string | null }>;
   adsSnapshot: AdsSnapshot | null;
   metaAdsSnapshot?: MetaAdsSnapshot | null;
@@ -1469,9 +1523,11 @@ export function buildClientReportModel(params: {
       })
     : params.kpis;
 
+  // With a report period, socialPostSnapshots are already that period's posts
+  // (load-report). Otherwise the last 30 days.
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const topSocialPosts = (params.socialPostSnapshots ?? [])
-    .filter((p) => p.published_at && p.published_at >= cutoff)
+    .filter((p) => p.published_at && (params.socialPeriod ? true : p.published_at >= cutoff))
     .sort((a, b) => (b.impressions ?? 0) - (a.impressions ?? 0))
     .slice(0, 6);
 
@@ -1495,6 +1551,7 @@ export function buildClientReportModel(params: {
     keywordRows: params.keywordRows,
     socialDailyRows: params.socialDailyRows,
     socialPeriodReach: params.socialPeriodReach ?? [],
+    socialPeriod: params.socialPeriod ?? null,
     organicRanks: params.organicRanks ?? [],
     topSocialPosts,
     adsSnapshot: params.adsSnapshot,
