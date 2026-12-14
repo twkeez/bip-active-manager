@@ -24,44 +24,6 @@ import type {
   SocialSignal,
 } from "@/lib/types/client";
 
-export type ClientDetailTab =
-  | "overview"
-  | "profile"
-  | "onboarding"
-  | "research"
-  | "connections"
-  | "comms"
-  | "reporting"
-  | "seo_ops"
-  | "seo"
-  | "ads"
-  | "sitemaps"
-  | "social"
-  | "actions"
-  | "playbook";
-
-export const CLIENT_DETAIL_TABS = new Set<string>([
-  "overview",
-  "profile",
-  "onboarding",
-  "research",
-  "connections",
-  "comms",
-  "reporting",
-  "seo_ops",
-  "seo",
-  "ads",
-  "sitemaps",
-  "social",
-  "actions",
-  "playbook",
-]);
-
-export function parseClientDetailTab(value: string | undefined | null): ClientDetailTab | null {
-  if (!value || !CLIENT_DETAIL_TABS.has(value)) return null;
-  return value as ClientDetailTab;
-}
-
 export type ClientWorkspaceInitialData = {
   client: ClientRow;
   threadEvents: BasecampThreadEvent[];

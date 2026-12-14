@@ -390,36 +390,3 @@ export async function loadClientWorkspaceData(
     readProblems,
   };
 }
-
-export function workspaceDataToManagerProps(data: ClientWorkspaceInitialData) {
-  const clientId = data.client.id;
-  return {
-    initialClients: [data.client],
-    initialThreadEvents: data.threadEvents,
-    initialLighthouseSnapshots: data.lighthouseSnapshot ? [data.lighthouseSnapshot] : [],
-    initialLighthouseOverrides: data.lighthouseOverrides,
-    initialSeoCrawlSnapshots: data.seoCrawlSnapshot ? [data.seoCrawlSnapshot] : [],
-    initialSeoCrawlIssues: data.seoCrawlIssues,
-    initialGscSnapshots: data.gscSnapshot ? [data.gscSnapshot] : [],
-    initialGscSignals: data.gscSignals,
-    initialGscPageMetrics: data.gscPageMetrics,
-    initialGscQueryMetrics: data.gscQueryMetrics,
-    initialSitemapSnapshots: data.sitemapSnapshot ? [data.sitemapSnapshot] : [],
-    initialSitemapUrls: data.sitemapUrls,
-    initialSocialConnections: data.socialConnections,
-    initialSocialDailySnapshots: data.socialDailySnapshots,
-    initialSocialPostSnapshots: data.socialPostSnapshots,
-    initialSocialSignals: data.socialSignals,
-    initialAdsSnapshots: data.adsSnapshot ? [data.adsSnapshot] : [],
-    initialAdsSignals: data.adsSignals,
-    initialGa4Snapshots: data.ga4Snapshot ? [data.ga4Snapshot] : [],
-    initialGbpSnapshots: data.gbpSnapshot ? [data.gbpSnapshot] : [],
-    initialGbpReviews: data.gbpReviews,
-    duplicateProjectIdCounts: data.hasDuplicateBasecampProjectId
-      ? {
-          [data.client.basecamp_project_id!.trim()]: 2,
-        }
-      : {},
-    workspaceClientId: clientId,
-  };
-}

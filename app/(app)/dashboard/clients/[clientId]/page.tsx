@@ -2,13 +2,21 @@ import { notFound, redirect } from "next/navigation";
 import ClientWorkspace from "@/components/dashboard/client-workspace";
 import { loadClientWorkspaceData } from "@/lib/dashboard/load-client-workspace-data";
 import { loadClientBackground } from "@/lib/dashboard/load-client-background";
-import { parseClientDetailTab } from "@/lib/dashboard/client-workspace-types";
 import { getProfile, isAdmin } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
-import { getStrategistRoster } from "@/lib/team/strategist-roster";
-import type { BasecampSyncState } from "@/lib/types/client";
+
 type Params = Promise<{ clientId: string }>;
 type SearchParams = Promise<{ tab?: string }>;
+
+/**
+ * The client page. Since the Dec 14, 2026 slim-down it is one alert-first page
+ * plus the Connections screen (?tab=connections). Every other ?tab= link (the
+ * older tab set, and the hidden old workspace's tabs) lands back on the page,
+ * so old bookmarks and links still open the client. Onboarding goes to the
+ * Onboarding page, which holds the same workspace. The SEO audit due alert is
+ * off until an audit schedule is decided; the schedule table and seoAuditDueOf
+ * are kept for it.
+ */
 export default async function ClientWorkspacePage({
   params,
   searchParams,
@@ -30,28 +38,29 @@ export default async function ClientWorkspacePage({
     redirect("/login");
   }
   const profile = await getProfile(supabase);
+  const admin = isAdmin(profile);
+
+  const tab = query.tab?.trim();
+  if (tab && tab !== "connections") {
+    if (tab === "onboarding" && admin) redirect(`/onboarding?client=${clientId}`);
+    redirect(`/dashboard/clients/${clientId}`);
+  }
+
   const data = await loadClientWorkspaceData(supabase, clientId);
   if (!data) {
     notFound();
   }
-  const { data: syncStateRaw } = await supabase
-    .from("basecamp_sync_state")
-    .select("*")
-    .eq("id", 1)
-    .maybeSingle();
-  const syncState = (syncStateRaw as BasecampSyncState | null) ?? null;
+
+  if (tab === "connections") {
+    return <ClientWorkspace {...data} view="connections" isAdminUser={admin} background={null} />;
+  }
+
   const background = await loadClientBackground(supabase, clientId);
-  const strategistRoster = getStrategistRoster();
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   return (
     <ClientWorkspace
       {...data}
-      userEmail={user.email}
-      syncState={syncState}
-      initialTab={parseClientDetailTab(query.tab)}
-      strategistRoster={strategistRoster}
-      appUrl={appUrl}
-      isAdminUser={isAdmin(profile)}
+      view="page"
+      isAdminUser={admin}
       background={background}
     />
   );
