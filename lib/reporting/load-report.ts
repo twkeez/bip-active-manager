@@ -34,6 +34,18 @@ import type { ManagedKeyword } from "@/lib/reporting/types";
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 type Workspace = NonNullable<Awaited<ReturnType<typeof loadClientWorkspaceData>>>;
 
+
+/**
+ * KPI cards left off the client report. Impression share is still stored;
+ * Tom (Dec 14): "These data points don't belong on the client-facing report,
+ * but more an internal report for the strategist."
+ */
+const CLIENT_HIDDEN_KPIS = new Set([
+  "ads-search-impression-share",
+  "ads-rank-lost-is",
+  "ads-budget-lost-is",
+]);
+
 export type LoadedReport = {
   report: ClientReportModel;
   config: ReportConfig;
@@ -288,7 +300,7 @@ export async function loadReportForClient(
     lighthouseFetchedAt: lighthouse?.fetched_at ?? null,
     crawlUpdatedAt: crawlSnapshot?.updated_at ?? null,
     periodLabel: stored.title,
-  }).filter((card) => !card.id.startsWith("ads-auction-"));
+  }).filter((card) => !card.id.startsWith("ads-auction-") && !CLIENT_HIDDEN_KPIS.has(card.id));
   const report = buildClientReportModel({
     client,
     generatedAt: new Date().toISOString(),

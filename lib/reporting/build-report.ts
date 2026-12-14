@@ -1085,36 +1085,8 @@ function buildAdsChannelBlock(params: {
         safeN(prev?.conversion_rate) != null ? (prev!.conversion_rate as number) * 100 : null,
         "%",
       ),
-      toPeriodMetric(
-        "Impression Share",
-        safeN(totals.search_impression_share) != null ? (totals.search_impression_share as number) * 100 : null,
-        safeN(prev?.search_impression_share) != null ? (prev!.search_impression_share as number) * 100 : null,
-        "%",
-      ),
-      toPeriodMetric(
-        "Top Impression Share",
-        safeN(totals.search_top_impression_share) != null ? (totals.search_top_impression_share as number) * 100 : null,
-        safeN(prev?.search_top_impression_share) != null ? (prev!.search_top_impression_share as number) * 100 : null,
-        "%",
-      ),
-      toPeriodMetric(
-        "Abs. Top IS",
-        safeN(totals.search_absolute_top_impression_share) != null ? (totals.search_absolute_top_impression_share as number) * 100 : null,
-        safeN(prev?.search_absolute_top_impression_share) != null ? (prev!.search_absolute_top_impression_share as number) * 100 : null,
-        "%",
-      ),
-      toPeriodMetric(
-        "Lost IS (Rank)",
-        safeN(totals.search_rank_lost_impression_share) != null ? (totals.search_rank_lost_impression_share as number) * 100 : null,
-        safeN(prev?.search_rank_lost_impression_share) != null ? (prev!.search_rank_lost_impression_share as number) * 100 : null,
-        "%",
-      ),
-      toPeriodMetric(
-        "Lost IS (Budget)",
-        safeN(totals.search_budget_lost_impression_share) != null ? (totals.search_budget_lost_impression_share as number) * 100 : null,
-        safeN(prev?.search_budget_lost_impression_share) != null ? (prev!.search_budget_lost_impression_share as number) * 100 : null,
-        "%",
-      ),
+      // Impression share (and lost share) is kept in the stored pull but left off
+      // the client report: Tom wants it for an internal strategist view only.
     ],
   };
 }

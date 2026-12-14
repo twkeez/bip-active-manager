@@ -82,11 +82,6 @@ export const DEFAULT_REPORT_CONFIG: ReportConfig = {
             conversions_value: false,
             conversion_rate: false,
             roas: false,
-            search_impression_share: false,
-            search_top_impression_share: false,
-            search_absolute_top_impression_share: false,
-            search_rank_lost_impression_share: false,
-            search_budget_lost_impression_share: false,
           },
         },
         {
@@ -179,11 +174,6 @@ export const METRIC_LABELS: Record<string, Record<string, string>> = {
     conversions_value: "Conversion Value",
     conversion_rate: "Conversion Rate",
     roas: "ROAS",
-    search_impression_share: "Impression Share",
-    search_top_impression_share: "Top Impression Share",
-    search_absolute_top_impression_share: "Abs. Top IS",
-    search_rank_lost_impression_share: "Lost IS (Rank)",
-    search_budget_lost_impression_share: "Lost IS (Budget)",
   },
   meta_ads: {
     spend: "Ad Spend",
@@ -224,6 +214,22 @@ export const METRIC_LABELS: Record<string, Record<string, string>> = {
 };
 
 /**
+ * Metrics taken off the client report. A saved config may still hold their
+ * toggles, so merging drops them. Impression share stays in the stored pull
+ * for an internal strategist view (Tom, Dec 14: "These data points don't
+ * belong on the client-facing report").
+ */
+export const REMOVED_METRICS: Record<string, readonly string[]> = {
+  google_ads: [
+    "search_impression_share",
+    "search_top_impression_share",
+    "search_absolute_top_impression_share",
+    "search_rank_lost_impression_share",
+    "search_budget_lost_impression_share",
+  ],
+};
+
+/**
  * Merges a saved config with DEFAULT_REPORT_CONFIG so newly-added sections and
  * metric toggles appear for clients whose saved config predates them. Saved
  * visibility choices win; new keys take their default value.
@@ -245,7 +251,9 @@ export function mergeReportConfig(saved: ReportConfig | null | undefined): Repor
         const exSub = exSubByKey.get(defSub.key);
         if (!exSub) return defSub;
         // Default keys present (so new metrics get a toggle); saved values win.
-        return { ...exSub, metrics: { ...defSub.metrics, ...exSub.metrics } };
+        const metrics: Record<string, boolean> = { ...defSub.metrics, ...exSub.metrics };
+        for (const key of REMOVED_METRICS[defSub.key] ?? []) delete metrics[key];
+        return { ...exSub, metrics };
       });
       sections.push({ ...existing, subsections });
     } else {
