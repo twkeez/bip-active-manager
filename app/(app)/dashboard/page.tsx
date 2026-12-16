@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth/profile";
-import { landingPathForRole, resolveEffectiveRole, VIEW_AS_COOKIE } from "@/lib/auth/effective-role";
+import { landingPathForRole } from "@/lib/auth/effective-role";
 
 /**
  * The Dashboard was retired on 2026-09-26. Its Comms Monitor is covered by the
@@ -20,7 +19,6 @@ export default async function DashboardPage() {
   if (!user) redirect("/login");
 
   const profile = await getProfile(supabase);
-  const cookieStore = await cookies();
-  const role = resolveEffectiveRole(profile?.role ?? "strategist", cookieStore.get(VIEW_AS_COOKIE)?.value);
-  redirect(landingPathForRole(role));
+  // While an admin views as someone else, this is that person's profile.
+  redirect(landingPathForRole(profile?.role ?? "strategist"));
 }

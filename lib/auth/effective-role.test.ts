@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { landingPathForRole, resolveEffectiveRole } from "./effective-role";
+import { landingPathForRole } from "./effective-role";
 
 describe("landingPathForRole", () => {
   it("lands admins on the Response Report in the full app", () => {
@@ -12,9 +12,5 @@ describe("landingPathForRole", () => {
 
   it("lands everyone on the client homescreen in the team app, which has no Response Report", () => {
     expect(landingPathForRole("admin", "team")).toBe("/dashboard/clients");
-  });
-
-  it("follows the strategist preview an admin switched on", () => {
-    expect(landingPathForRole(resolveEffectiveRole("admin", "strategist"), "full")).toBe("/dashboard/clients");
   });
 });
