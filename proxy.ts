@@ -4,6 +4,15 @@ import { getAppMode, isAllowedInTeamMode } from "@/lib/auth/app-mode";
 import { decideRoleGate, nonAdminMayReach } from "@/lib/auth/role-gate";
 import { readAccess } from "@/lib/auth/access";
 import { isClientPortal, isPortalPath } from "@/lib/client-snapshot/portal-mode";
+import {
+  decodeViewAsCookie,
+  VIEW_AS_READ_ONLY_MESSAGE,
+  VIEW_AS_SESSION_COOKIE,
+  viewAsAllows,
+  viewAsUsableBy,
+  type ViewAsCookie,
+} from "@/lib/auth/view-as";
+import { createClientAs } from "@/lib/supabase/as-user";
 
 // Renamed from middleware.ts: Next 16 deprecated the `middleware` file
 // convention in favour of `proxy`. Same behaviour, new name.
@@ -31,11 +40,31 @@ export async function proxy(request: NextRequest) {
 
   const { response, supabase, user } = await refreshSession(request);
 
+  // View as (lib/auth/view-as.ts): an admin seeing the app as someone else.
+  // The cookie counts only for the admin who started it, while they are still
+  // an admin and its token is current; otherwise it is cleared. While it
+  // counts, nothing can be changed, and the role gate below checks the viewed
+  // person's access instead of the admin's.
+  let view: ViewAsCookie | null = null;
+  const viewCookie = decodeViewAsCookie(request.cookies.get(VIEW_AS_SESSION_COOKIE)?.value);
+  if (request.cookies.has(VIEW_AS_SESSION_COOKIE)) {
+    if (viewAsUsableBy(viewCookie, user?.id)) {
+      const own = await readAccess(supabase, user!.id);
+      if (own.ok && own.access.role === "admin") view = viewCookie;
+    }
+    if (!view) response.cookies.set(VIEW_AS_SESSION_COOKIE, "", { path: "/", maxAge: 0 });
+  }
+  if (view && !viewAsAllows(request.method, pathname)) {
+    const refused = NextResponse.json({ error: VIEW_AS_READ_ONLY_MESSAGE }, { status: 403 });
+    for (const cookie of response.cookies.getAll()) refused.cookies.set(cookie);
+    return refused;
+  }
+
   // Role gate (lib/auth/role-gate.ts): a signed-in non-admin reaches what the
   // team deployment serves plus the sections granted to them. Paths every role
   // may reach skip the lookup, so the extra read only happens elsewhere.
   if (user && !nonAdminMayReach(pathname)) {
-    const read = await readAccess(supabase, user.id);
+    const read = view ? await readAccess(createClientAs(view.token), view.userId) : await readAccess(supabase, user.id);
     // Access that can't be read is never waved through (see role-gate.ts).
     const blockedForRole =
       read.ok && decideRoleGate(pathname, read.access.role, read.access.grants) === "block";

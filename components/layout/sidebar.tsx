@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, CircleHelp, Eye, EyeOff, User } from "lucide-react";
+import { ChevronDown, CircleHelp, User } from "lucide-react";
 import type { UserRole } from "@/lib/auth/profile";
 import { isNavItemVisibleForAccess, type AppMode } from "@/lib/auth/app-mode";
 import type { SectionGrant } from "@/lib/auth/sections";
-import { useViewAs } from "@/components/layout/use-view-as";
+import ViewAsPicker, { type ViewAsPerson } from "@/components/layout/view-as-picker";
 import {
   activeHref,
   GUIDE_HREF,
@@ -92,40 +92,24 @@ function Section({
   );
 }
 
-function ViewAsToggle({ previewing }: { previewing: boolean }) {
-  const toggle = useViewAs(previewing);
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${
-        previewing
-          ? "bg-[var(--bip-accent)] text-white hover:opacity-90"
-          : "text-[var(--text-muted)] hover:bg-[var(--bip-hover)] hover:text-[var(--text)]"
-      }`}
-    >
-      {previewing ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-      {previewing ? "Exit strategist view" : "View as strategist"}
-    </button>
-  );
-}
-
 export default function Sidebar({
   role,
-  actualRole,
   userName,
   appMode,
   grants,
+  people,
+  peopleError,
 }: {
   role: UserRole;
-  actualRole: UserRole;
   userName: string;
   appMode: AppMode;
   grants: SectionGrant[];
+  /** Who an admin can view as; null when the picker doesn't show. */
+  people: ViewAsPerson[] | null;
+  peopleError: string | null;
 }) {
   const pathname = usePathname();
   const isAdmin = role === "admin";
-  const previewing = actualRole === "admin" && role !== "admin";
   const canSee = (href: string) => isNavItemVisibleForAccess(href, appMode, isAdmin, grants);
 
   const sections = NAV_SECTIONS.map((section) => ({
@@ -160,19 +144,14 @@ export default function Sidebar({
           <div className="flex items-center gap-2 px-3 py-1.5 text-xs text-[var(--text-subtle)]">
             <User size={13} aria-hidden="true" />
             <span className="truncate">{userName}</span>
-            {actualRole === "admin" && !previewing && (
+            {isAdmin && (
               <span className="ml-auto text-[0.6rem] font-semibold uppercase tracking-wide text-[var(--primary)]">
                 Admin
               </span>
             )}
-            {previewing && (
-              <span className="ml-auto text-[0.6rem] font-semibold uppercase tracking-wide text-[var(--bip-accent)]">
-                Strategist view
-              </span>
-            )}
           </div>
         )}
-        {actualRole === "admin" && <ViewAsToggle previewing={previewing} />}
+        {(people || peopleError) && <ViewAsPicker people={people ?? []} error={peopleError} />}
       </div>
 
       {process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA && (
