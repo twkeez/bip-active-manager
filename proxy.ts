@@ -64,7 +64,12 @@ export async function proxy(request: NextRequest) {
   // team deployment serves plus the sections granted to them. Paths every role
   // may reach skip the lookup, so the extra read only happens elsewhere.
   if (user && !nonAdminMayReach(pathname)) {
-    const read = view ? await readAccess(createClientAs(view.token), view.userId) : await readAccess(supabase, user.id);
+    // Starting or stopping a view is checked against the admin's own access
+    // (the route itself requires the signed-in admin), never the viewed person's.
+    const asViewed = view && pathname !== "/api/view-as" ? view : null;
+    const read = asViewed
+      ? await readAccess(createClientAs(asViewed.token), asViewed.userId)
+      : await readAccess(supabase, user.id);
     // Access that can't be read is never waved through (see role-gate.ts).
     const blockedForRole =
       read.ok && decideRoleGate(pathname, read.access.role, read.access.grants) === "block";
